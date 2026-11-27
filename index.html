@@ -1283,7 +1283,7 @@ const CLOUD=!!(SB_URL&&SB_KEY);
 let auth=null,syncTimer=null,lastSync=null;
 try{auth=JSON.parse(localStorage.getItem("ski_auth")||"null")}catch(e){}
 try{lastSync=localStorage.getItem("ski_lastsync")}catch(e){}
-function setAuth(a){auth=a;try{a?localStorage.setItem("ski_auth",JSON.stringify(a)):localStorage.removeItem("ski_auth")}catch(e){}}
+function setAuth(a){auth=a;try{a?localStorage.setItem("ski_auth",JSON.stringify(a)):localStorage.removeItem("ski_auth")}catch(e){}if(typeof pushNativeShare==="function")pushNativeShare()}
 async function sb(path,{method="GET",body,token,prefer}={}){
   const h={apikey:SB_KEY,"Content-Type":"application/json"};
   if(token)h.Authorization="Bearer "+token;if(prefer)h.Prefer=prefer;
@@ -1295,6 +1295,7 @@ async function sb(path,{method="GET",body,token,prefer}={}){
 function authFrom(j){return{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email:j.user?.email,uid:j.user?.id}}
 async function token(){
   if(!auth)throw new Error("Nicht eingeloggt");
+  if(typeof syncAuthFromNative==="function")syncAuthFromNative();
   if(Date.now()>auth.exp-60000){
     const j=await sb("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:auth.refresh}});
     setAuth(authFrom(j));
@@ -1620,6 +1621,18 @@ const SEASON=seasonOf(new Date());
 let myName=null,groups=[],selGroup=null,names={};
 const friendLayer=L.layerGroup().addTo(map);
 function shareOn(){try{return localStorage.getItem("ski_share")==="1"}catch(e){return false}}
+function shareBg(){try{return localStorage.getItem("ski_share_bg")!=="0"}catch(e){return true}}
+// Hintergrund-Dienst (Android) mit Login + Schalter versorgen
+function pushNativeShare(){
+  if(!NATIVE||!AndroidGPS.setShareConfig)return;
+  AndroidGPS.setShareConfig(JSON.stringify(auth&&CLOUD?{on:shareOn()&&shareBg(),url:SB_URL,key:SB_KEY,uid:auth.uid,access:auth.access,refresh:auth.refresh,exp:auth.exp}:{on:false}));
+}
+// Hat der Dienst das Login inzwischen erneuert? Dann die neueren Schlüssel übernehmen
+function syncAuthFromNative(){
+  if(!NATIVE||!AndroidGPS.getShareConfig||!auth)return;
+  try{const n=JSON.parse(AndroidGPS.getShareConfig()||"{}");
+    if(n.uid===auth.uid&&n.exp>auth.exp&&n.refresh){auth={...auth,access:n.access,refresh:n.refresh,exp:n.exp};try{localStorage.setItem("ski_auth",JSON.stringify(auth))}catch(e){}}}catch(e){}
+}
 async function tkOrNull(){if(!CLOUD||!auth)return null;try{return await token()}catch(e){return null}}
 async function loadNames(ids){
   const miss=ids.filter(i=>!names[i]);if(!miss.length)return;
@@ -1658,7 +1671,9 @@ async function renderFriends(){
   }else{
     h+=`<div class="card row" style="justify-content:space-between"><div><span class="mut">Benutzername</span><div><b>@${esc(myName)}</b></div></div><button class="btn sm ghost" id="unEdit">Ändern</button></div>
       <div class="card"><label class="row" style="justify-content:space-between"><div><b>📍 Live-Standort teilen</b><div class="mut" style="font-size:12px">Nur für Mitglieder deiner Gruppen sichtbar</div></div>
-      <input type="checkbox" id="shareTg" ${shareOn()?"checked":""} style="width:24px;height:24px"></label></div>`;
+      <input type="checkbox" id="shareTg" ${shareOn()?"checked":""} style="width:24px;height:24px"></label>
+      ${NATIVE?`<label class="row" style="justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);${shareOn()?"":"opacity:.45"}"><div><b>🔒 Auch bei gesperrtem Bildschirm</b><div class="mut" style="font-size:12px">Während dem Tracking alle 30 s, braucht etwas mehr Akku</div></div>
+      <input type="checkbox" id="shareBgTg" ${shareBg()?"checked":""} ${shareOn()?"":"disabled"} style="width:24px;height:24px"></label>`:""}</div>`;
   }
   h+=`<h2>Gruppen</h2>`;
   if(groups.length){
@@ -1678,7 +1693,10 @@ async function renderFriends(){
   };
   if($("#unEdit"))$("#unEdit").onclick=()=>{myName="";renderFriends()};
   if($("#shareTg"))$("#shareTg").onchange=e=>{try{localStorage.setItem("ski_share",e.target.checked?"1":"0")}catch(x){}
+    pushNativeShare();renderFriends();
     if(e.target.checked){toast("Standort wird mit deinen Gruppen geteilt");shareTick(true)}else{stopShare();toast("Teilen beendet")}};
+  if($("#shareBgTg"))$("#shareBgTg").onchange=e=>{try{localStorage.setItem("ski_share_bg",e.target.checked?"1":"0")}catch(x){}
+    pushNativeShare();toast(e.target.checked?"Teilt auch bei gesperrtem Bildschirm (während Tracking)":"Teilt nur bei offener App")};
   $("#grpNew").onclick=async()=>{
     const n=$("#grpName").value.trim();if(!n)return msg("Bitte einen Gruppennamen eingeben.");
     try{const r=await sb("/rest/v1/groups",{method:"POST",token:await token(),prefer:"return=representation",body:{name:n}});
@@ -1771,6 +1789,7 @@ function openFriend(l,n,ageMin){
 $("#lyFriends").onchange=refreshFriends;
 setInterval(()=>{if(document.hidden)return;shareTick(false);refreshFriends()},30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){shareTick(false);refreshFriends()}});
+syncAuthFromNative();pushNativeShare();
 setTimeout(()=>{shareTick(true);refreshFriends()},3000);
 
 function renderProfile(){
