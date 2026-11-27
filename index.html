@@ -277,7 +277,8 @@ const WMO={0:"☀️",1:"🌤️",2:"⛅",3:"☁️",45:"🌫️",48:"🌫️",5
 const DAYS=["So","Mo","Di","Mi","Do","Fr","Sa"];
 
 /* ================= KARTE ================= */
-const map=L.map("map",{zoomControl:false,attributionControl:true,preferCanvas:true}).setView([46.75,8.3],8);
+const RND=L.canvas({padding:0.4,tolerance:14});   // EINE Zeichenfläche für alles + grosse Tipp-Toleranz
+const map=L.map("map",{zoomControl:false,attributionControl:true,preferCanvas:true,renderer:RND}).setView([46.75,8.3],8);
 const swiss=(layer,ext,o={})=>L.tileLayer(`https://wmts.geo.admin.ch/1.0.0/${layer}/default/current/3857/{z}/{x}/{y}.${ext}`,{maxZoom:19,maxNativeZoom:18,attribution:"© swisstopo",...o});
 const BASES={
   street:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, HERE, Garmin, OSM"}),
@@ -361,7 +362,6 @@ function closeSheet(keepHL){$("#sheet").classList.remove("open");if(!keepHL)hlLa
 $("#sheetClose").onclick=()=>closeSheet();
 
 /* ================= SKIGEBIET-DETAIL ================= */
-const RND=L.canvas({padding:0.4,tolerance:12});   // schnelles Zeichnen + grosse Tipp-Toleranz
 const osmLayer=L.layerGroup().addTo(map);   // Lifte & Pisten (aus OpenStreetMap)
 const liftLabels=L.layerGroup();             // Liftnamen ab Zoom 14
 const hlLayer=L.layerGroup().addTo(map);     // Hervorhebung / Route
