@@ -20,7 +20,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 #map{position:absolute;top:0;left:0;right:0;bottom:calc(64px + var(--sb))}
-.view{position:absolute;top:0;left:0;right:0;bottom:calc(64px + var(--sb));overflow-y:auto;padding:calc(16px + var(--st)) 16px 24px;display:none;background:var(--bg)}
+.view{z-index:1050;position:absolute;top:0;left:0;right:0;bottom:calc(64px + var(--sb));overflow-y:auto;padding:calc(16px + var(--st)) 16px 24px;display:none;background:var(--bg)}
 .view.on{display:block}
 nav{z-index:1100;position:absolute;left:0;right:0;bottom:0;height:calc(64px + var(--sb));display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;border:0;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
@@ -384,6 +384,9 @@ function drawOSM(els){
   els.forEach(e=>{
     if(drawnIds.has(e.id)||!e.geometry||e.geometry.length<2)return;drawnIds.add(e.id);
     const t=e.tags||{},ll=e.geometry.map(g=>[g.lat,g.lon]);
+    // Pisten-Flächen (geschlossene Umrisse) nicht als Linien zeichnen → sonst doppelte Ränder
+    const closed=ll.length>3&&ll[0][0]===ll[ll.length-1][0]&&ll[0][1]===ll[ll.length-1][1];
+    if(!t.aerialway&&(t.area==="yes"||closed))return;
     const kind=t.aerialway?"lift":t["piste:type"]==="skitour"?"tour":t["piste:type"]==="backcountry"?"free":"piste";
     const w={id:e.id,kind,tags:t,ll,len:wlen(ll)};
     if(kind==="lift"&&isDupLift(w))return;     // doppelt erfasste Lifte überspringen
