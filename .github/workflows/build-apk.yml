@@ -36,8 +36,8 @@ jobs:
                   applicationId 'ch.andrik.pizline'
                   minSdk 26
                   targetSdk 34
-                  versionCode 2
-                  versionName '1.1'
+                  versionCode 3
+                  versionName '1.2'
               }
               buildTypes { release { minifyEnabled false } }
               compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -55,6 +55,7 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
               <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
               <application
                   android:label="PizLine"
                   android:icon="@mipmap/ic_launcher"
@@ -75,6 +76,11 @@ jobs:
                   <service android:name=".TrackService"
                       android:exported="false"
                       android:foregroundServiceType="location"/>
+                  <receiver android:name=".SnowAlarm" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                      </intent-filter>
+                  </receiver>
               </application>
           </manifest>
           EOF
@@ -84,6 +90,7 @@ jobs:
 
           import android.Manifest;
           import android.app.Activity;
+          import android.content.ContentValues;
           import android.content.Intent;
           import android.content.SharedPreferences;
           import android.content.pm.PackageManager;
@@ -91,8 +98,12 @@ jobs:
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
+          import android.os.Environment;
           import android.os.PowerManager;
+          import android.provider.MediaStore;
           import android.provider.Settings;
+          import android.util.Base64;
+          import android.widget.Toast;
           import android.webkit.GeolocationPermissions;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebChromeClient;
@@ -101,11 +112,13 @@ jobs:
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
 
+          import java.io.OutputStream;
           import java.util.ArrayList;
 
           public class MainActivity extends Activity {
               private static final int REQ_LOC = 1;
               private static final int REQ_TRACK = 2;
+              private static final int REQ_NOTIF = 3;
               private WebView web;
               private GeolocationPermissions.Callback pendingCb;
               private String pendingOrigin;
@@ -118,6 +131,50 @@ jobs:
                   }
                   @JavascriptInterface public String drain() { return TrackService.drain(); }
                   @JavascriptInterface public boolean isRunning() { return TrackService.running; }
+                  @JavascriptInterface public String drainJumps() { return TrackService.drainJumps(); }
+                  @JavascriptInterface public void shareImage(String b64) { runOnUiThread(() -> doShare(b64)); }
+                  @JavascriptInterface public void setSnowAlerts(String json) {
+                      getSharedPreferences("app", MODE_PRIVATE).edit().putString("snowAlerts", json).apply();
+                      runOnUiThread(() -> {
+                          if (json != null && json.contains("\"on\":true")) {
+                              if (Build.VERSION.SDK_INT >= 33
+                                      && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                  requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+                              }
+                              SnowAlarm.schedule(MainActivity.this);
+                          } else {
+                              SnowAlarm.cancel(MainActivity.this);
+                          }
+                      });
+                  }
+              }
+
+              /** Story-Bild in "Bilder/PizLine" speichern und das Teilen-Menü öffnen. */
+              private void doShare(String b64) {
+                  try {
+                      byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                      if (Build.VERSION.SDK_INT < 29) {
+                          Toast.makeText(this, "Teilen braucht Android 10 oder neuer", Toast.LENGTH_LONG).show();
+                          return;
+                      }
+                      ContentValues v = new ContentValues();
+                      v.put(MediaStore.Images.Media.DISPLAY_NAME, "PizLine_" + System.currentTimeMillis() + ".png");
+                      v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                      v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/PizLine");
+                      Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                      if (uri == null) throw new Exception("Kein Speicherort");
+                      try (OutputStream os = getContentResolver().openOutputStream(uri)) {
+                          if (os == null) throw new Exception("Kein Speicherort");
+                          os.write(data);
+                      }
+                      Intent send = new Intent(Intent.ACTION_SEND)
+                              .setType("image/png")
+                              .putExtra(Intent.EXTRA_STREAM, uri)
+                              .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                      startActivity(Intent.createChooser(send, "Skitag teilen"));
+                  } catch (Exception e) {
+                      Toast.makeText(this, "Bild konnte nicht geteilt werden", Toast.LENGTH_LONG).show();
+                  }
               }
 
               @Override
@@ -232,6 +289,10 @@ jobs:
           import android.app.Service;
           import android.content.Intent;
           import android.content.pm.ServiceInfo;
+          import android.hardware.Sensor;
+          import android.hardware.SensorEvent;
+          import android.hardware.SensorEventListener;
+          import android.hardware.SensorManager;
           import android.location.Location;
           import android.location.LocationListener;
           import android.location.LocationManager;
@@ -244,15 +305,42 @@ jobs:
           import java.util.ArrayList;
           import java.util.Locale;
 
-          /** GPS-Tracking als Vordergrund-Dienst: läuft weiter, auch wenn der Bildschirm aus ist. */
+          /** GPS-Tracking + Airtime-Messung als Vordergrund-Dienst: läuft weiter, auch wenn der Bildschirm aus ist. */
           public class TrackService extends Service implements LocationListener {
               private static final String CH = "tracking";
               private static final int NOTIF_ID = 42;
               private static final ArrayList<String> BUF = new ArrayList<>();
+              private static final ArrayList<String> JUMPS = new ArrayList<>();
               static volatile boolean running = false;
 
               private LocationManager lm;
+              private SensorManager sm;
               private PowerManager.WakeLock wakeLock;
+              private long lowStart = 0;
+
+              // Airtime: im freien Fall misst der Beschleunigungssensor fast 0 (Handy fliegt mit dir)
+              private final SensorEventListener acc = new SensorEventListener() {
+                  @Override
+                  public void onSensorChanged(SensorEvent e) {
+                      float x = e.values[0], y = e.values[1], z = e.values[2];
+                      double m = Math.sqrt(x * x + y * y + z * z);
+                      long t = System.currentTimeMillis();
+                      if (m < 3.0) {
+                          if (lowStart == 0) lowStart = t;
+                      } else if (m > 4.5 && lowStart != 0) {
+                          long d = t - lowStart;
+                          lowStart = 0;
+                          if (d >= 300 && d <= 4000) {
+                              synchronized (JUMPS) {
+                                  JUMPS.add("{\"t\":" + t + ",\"d\":" + d + "}");
+                              }
+                          }
+                      }
+                  }
+
+                  @Override
+                  public void onAccuracyChanged(Sensor s, int a) {}
+              };
 
               @Override
               public int onStartCommand(Intent intent, int flags, int startId) {
@@ -284,7 +372,11 @@ jobs:
                           running = true;
                       } catch (SecurityException e) {
                           stopSelf();
+                          return START_NOT_STICKY;
                       }
+                      sm = getSystemService(SensorManager.class);
+                      Sensor a = sm != null ? sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) : null;
+                      if (a != null) sm.registerListener(acc, a, SensorManager.SENSOR_DELAY_GAME);
                   }
                   return START_STICKY;
               }
@@ -306,11 +398,20 @@ jobs:
                   }
               }
 
-              /** Liefert alle gesammelten Punkte seit dem letzten Abruf als JSON-Array. */
+              /** Alle GPS-Punkte seit dem letzten Abruf als JSON-Array. */
               static String drain() {
                   synchronized (BUF) {
                       String s = "[" + String.join(",", BUF) + "]";
                       BUF.clear();
+                      return s;
+                  }
+              }
+
+              /** Alle erkannten Sprünge seit dem letzten Abruf als JSON-Array. */
+              static String drainJumps() {
+                  synchronized (JUMPS) {
+                      String s = "[" + String.join(",", JUMPS) + "]";
+                      JUMPS.clear();
                       return s;
                   }
               }
@@ -323,12 +424,137 @@ jobs:
               public void onDestroy() {
                   running = false;
                   if (lm != null) lm.removeUpdates(this);
+                  if (sm != null) sm.unregisterListener(acc);
                   if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
                   super.onDestroy();
               }
 
               @Override
               public IBinder onBind(Intent intent) { return null; }
+          }
+          EOF
+          mkdir -p android/app/src/main/java/ch/andrik/skischweiz
+          cat > android/app/src/main/java/ch/andrik/skischweiz/SnowAlarm.java <<'EOF'
+          package ch.andrik.skischweiz;
+
+          import android.Manifest;
+          import android.app.AlarmManager;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          import java.io.BufferedReader;
+          import java.io.InputStreamReader;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.text.SimpleDateFormat;
+          import java.util.Date;
+          import java.util.Locale;
+
+          /** Prüft alle ~6 h die Neuschnee-Prognose für die Wetter-Favoriten und meldet sich bei viel Schnee. */
+          public class SnowAlarm extends BroadcastReceiver {
+              private static final String CH = "snow";
+
+              static PendingIntent pending(Context c) {
+                  Intent i = new Intent(c, SnowAlarm.class).setAction("ch.andrik.pizline.SNOW_CHECK");
+                  return PendingIntent.getBroadcast(c, 7, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+              }
+
+              static void schedule(Context c) {
+                  AlarmManager am = c.getSystemService(AlarmManager.class);
+                  if (am == null) return;
+                  am.setInexactRepeating(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60_000L,
+                          6 * AlarmManager.INTERVAL_HOUR, pending(c));
+              }
+
+              static void cancel(Context c) {
+                  AlarmManager am = c.getSystemService(AlarmManager.class);
+                  if (am != null) am.cancel(pending(c));
+              }
+
+              @Override
+              public void onReceive(Context c, Intent intent) {
+                  SharedPreferences sp = c.getSharedPreferences("app", Context.MODE_PRIVATE);
+                  String cfg = sp.getString("snowAlerts", null);
+                  if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+                      if (cfg != null && cfg.contains("\"on\":true")) schedule(c);
+                      return;
+                  }
+                  if (cfg == null) return;
+                  final PendingResult pr = goAsync();
+                  new Thread(() -> {
+                      try { check(c, cfg, sp); } catch (Exception ignored) {}
+                      finally { pr.finish(); }
+                  }).start();
+              }
+
+              private static void check(Context c, String cfg, SharedPreferences sp) throws Exception {
+                  JSONObject o = new JSONObject(cfg);
+                  if (!o.optBoolean("on")) return;
+                  int thr = o.optInt("thr", 20);
+                  JSONArray places = o.optJSONArray("places");
+                  if (places == null) return;
+                  String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+                  for (int i = 0; i < places.length(); i++) {
+                      JSONObject p = places.getJSONObject(i);
+                      String name = p.optString("name", "Favorit");
+                      String key = "notified_" + name + "_" + today;
+                      if (sp.getBoolean(key, false)) continue;
+                      String url = String.format(Locale.US,
+                              "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&daily=snowfall_sum&forecast_days=2&timezone=Europe%%2FZurich",
+                              p.getDouble("lat"), p.getDouble("lon"));
+                      JSONObject r = new JSONObject(get(url));
+                      JSONArray sf = r.getJSONObject("daily").getJSONArray("snowfall_sum");
+                      double total = 0;
+                      for (int k = 0; k < sf.length(); k++) total += sf.optDouble(k, 0);
+                      if (Double.isNaN(total)) continue;
+                      if (total >= thr) {
+                          notify(c, name, total);
+                          sp.edit().putBoolean(key, true).apply();
+                      }
+                  }
+              }
+
+              private static String get(String u) throws Exception {
+                  HttpURLConnection con = (HttpURLConnection) new URL(u).openConnection();
+                  con.setConnectTimeout(10000);
+                  con.setReadTimeout(10000);
+                  try (BufferedReader br = new BufferedReader(new InputStreamReader(con.getInputStream()))) {
+                      StringBuilder sb = new StringBuilder();
+                      String line;
+                      while ((line = br.readLine()) != null) sb.append(line);
+                      return sb.toString();
+                  } finally {
+                      con.disconnect();
+                  }
+              }
+
+              private static void notify(Context c, String name, double cm) {
+                  if (Build.VERSION.SDK_INT >= 33
+                          && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+                  NotificationManager nm = c.getSystemService(NotificationManager.class);
+                  nm.createNotificationChannel(new NotificationChannel(CH, "Neuschnee-Alarm", NotificationManager.IMPORTANCE_DEFAULT));
+                  PendingIntent pi = PendingIntent.getActivity(c, 1, new Intent(c, MainActivity.class),
+                          PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                  Notification n = new Notification.Builder(c, CH)
+                          .setContentTitle("❄ " + Math.round(cm) + " cm Neuschnee: " + name)
+                          .setContentText("Prognose für heute und morgen – ab auf den Berg!")
+                          .setSmallIcon(android.R.drawable.star_on)
+                          .setContentIntent(pi)
+                          .setAutoCancel(true)
+                          .build();
+                  nm.notify(name.hashCode(), n);
+              }
           }
           EOF
           mkdir -p android/app/src/main/res/values
