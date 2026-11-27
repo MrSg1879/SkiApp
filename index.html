@@ -82,6 +82,8 @@ ol.route{margin:8px 0 10px;padding-left:22px}ol.route li{margin:4px 0}
 .me-ic{background:#3ddc97;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px #3ddc9744}
 .warnbox{border-left:4px solid var(--warn);background:#2a2214;padding:10px 12px;border-radius:8px;font-size:13px;margin:10px 0}
 a{color:var(--acc)}
+.mrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.mrow.first{border-top:0}.mhs{font-size:20px;color:#9fd8ff}
 .segs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px;gap:4px}
 .segs button{flex:1;border:0;background:none;color:var(--mut);padding:9px 0;border-radius:9px;font-weight:600;font-size:14px}
 .segs button.on{background:var(--acc);color:#04111f}
@@ -708,39 +710,47 @@ async function loadWeather(a){
     // Schnee: Modell
     const sum=(hrs)=>{let s=0;for(let k=Math.max(0,idx-hrs);k<idx;k++)s+=h.snowfall[k]||0;return s};
     const sd=h.snow_depth?.[idx];
-    let sh=`<div class="grid" style="margin-top:4px">
+    let sh=`<div id="imisBox" class="mut">Lade Messwerte der SLF-Stationen …</div>
+      <div class="mut" style="margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em">Modell-Schätzung &amp; Prognose</div>
+      <div class="grid">
       <div class="stat"><b>${sd!=null?Math.round(sd*100):"–"}</b><span>cm Schneehöhe (Modell)</span></div>
-      <div class="stat"><b>${sum(24).toFixed(0)}</b><span>cm Neuschnee 24 h</span></div>
-      <div class="stat"><b>${sum(72).toFixed(0)}</b><span>cm Neuschnee 72 h</span></div>
-      <div class="stat"><b>${d.snowfall_sum.filter((_,k)=>d.time[k]>=today).reduce((x,y)=>x+y,0).toFixed(0)}</b><span>cm Prognose 7 Tage</span></div></div>
-      <div id="imisBox" class="mut" style="margin-top:8px">Suche nächste SLF-Messstation …</div>`;
+      <div class="stat"><b>${d.snowfall_sum.filter((_,k)=>d.time[k]>=today).reduce((x,y)=>x+y,0).toFixed(0)}</b><span>cm Neuschnee-Prognose 7 Tage</span></div>
+      <div class="stat"><b>${sum(24).toFixed(0)}</b><span>cm Schneefall 24 h (Modell)</span></div>
+      <div class="stat"><b>${sum(72).toFixed(0)}</b><span>cm Schneefall 72 h (Modell)</span></div></div>`;
     $("#snowBox").innerHTML=sh;
-    loadIMIS(a);
+    measuredSnow(a[2],a[3],"#imisBox");
   }catch(e){$("#wxBox").textContent="Wetter konnte nicht geladen werden ("+e.message+").";$("#snowBox").textContent="–"}
 }
 
-/* ---------- Gemessene Schneehöhe (SLF IMIS, falls erreichbar) ---------- */
-let imisStations=null;
-async function loadIMIS(a){
-  const box=()=>$("#imisBox");
+/* ---------- Gemessene Schneehöhe (SLF IMIS-Messnetz, offizielle Messwerte) ---------- */
+let imisStations=null;const imisCache={};
+const HSof=m=>m.HS??m.hs??null,Tof=m=>new Date(m.measure_date||m.date).getTime();
+async function stationSnow(st){
+  if(imisCache[st.code]&&Date.now()-imisCache[st.code].at<15*60e3)return imisCache[st.code];
+  const ms=await getJSON(`https://measurement-api.slf.ch/public/api/imis/station/${encodeURIComponent(st.code)}/measurements`,{},12000);
+  const arr=(Array.isArray(ms)?ms:(ms.data||[])).filter(m=>HSof(m)!=null&&!isNaN(Tof(m))).sort((x,y)=>Tof(x)-Tof(y));
+  if(!arr.length)throw 0;
+  const last=arr[arr.length-1],tL=Tof(last),hs=HSof(last);
+  const at=h=>{const t=tL-h*3600e3;if(Tof(arr[0])>t+3*3600e3)return null;let best=null;for(const m of arr){if(Tof(m)<=t)best=m;else break}return best?HSof(best):null};
+  const h24=at(24),h72=at(72);
+  return imisCache[st.code]={at:Date.now(),hs,t:tL,d24:h24!=null?Math.max(0,hs-h24):null,d72:h72!=null?Math.max(0,hs-h72):null};
+}
+async function measuredSnow(lat,lon,box,n=3){
+  const el=()=>$(box);
   try{
     if(!imisStations)imisStations=await getJSON("https://measurement-api.slf.ch/public/api/imis/stations",{},12000);
-    const st=(imisStations||[]).filter(s=>s.lat!=null&&s.lon!=null&&(!s.type||/SNOW/i.test(s.type)))
-      .map(s=>({...s,dd:hav(a[2],a[3],s.lat,s.lon)})).sort((x,y)=>x.dd-y.dd)[0];
-    if(!st||st.dd>25000)throw 0;
-    const ms=await getJSON(`https://measurement-api.slf.ch/public/api/imis/station/${encodeURIComponent(st.code)}/measurements`,{},12000);
-    const arr=Array.isArray(ms)?ms:(ms.data||[]);
-    const last=[...arr].reverse().find(m=>m.HS!=null||m.hs!=null);
-    if(!last)throw 0;
-    const hs=last.HS??last.hs;
-    const t=last.measure_date||last.date||"";
-    // Neuschnee 24h aus Differenz HS
-    const tLast=new Date(t).getTime();
-    const prev=arr.find(m=>(m.HS??m.hs)!=null&&tLast-new Date(m.measure_date||m.date).getTime()<=24*3600e3);
-    const diff=prev?Math.max(0,hs-(prev.HS??prev.hs)):null;
-    box().innerHTML=`📏 <b>Gemessen:</b> ${Math.round(hs)} cm Schnee`+(diff!=null?`, +${Math.round(diff)} cm in 24 h`:"")+
-      `<br><span>Station ${esc(st.label||st.code)}${st.elevation?" ("+st.elevation+" m)":""}, ${(st.dd/1000).toFixed(1)} km entfernt</span>`;
-  }catch(e){const b=box();if(b)b.innerHTML='Messwerte: <a href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/messwerte/" target="_blank">SLF Messwerte</a> · Modellwerte oben sind Schätzungen.'}
+    const near=(imisStations||[]).filter(s=>s.lat!=null&&s.lon!=null&&(!s.type||/SNOW/i.test(s.type)))
+      .map(s=>({...s,dd:hav(lat,lon,s.lat,s.lon)})).filter(s=>s.dd<30000).sort((x,y)=>x.dd-y.dd).slice(0,n);
+    if(!near.length)throw 0;
+    const res=await Promise.all(near.map(st=>stationSnow(st).then(v=>({st,v})).catch(()=>null)));
+    const ok=res.filter(Boolean);if(!ok.length)throw 0;
+    const age=t=>{const m=Math.round((Date.now()-t)/60000);return m<60?"vor "+m+" min":m<1440?"vor "+Math.round(m/60)+" h":new Date(t).toLocaleDateString("de-CH")};
+    const b=el();if(!b)return;
+    b.innerHTML=`<div class="mut" style="margin-bottom:6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em">📏 Gemessen – SLF-Messstationen</div>`+
+      ok.map(({st,v},i)=>`<div class="mrow${i===0?" first":""}"><div><b>${esc(st.label||st.code)}</b><div class="mut">${st.elevation?st.elevation+" m · ":""}${(st.dd/1000).toFixed(1)} km · ${age(v.t)}</div></div>
+        <div style="text-align:right"><b class="mhs">${Math.round(v.hs)} cm</b><div class="mut">${v.d24!=null?"+"+Math.round(v.d24)+" cm 24 h":""}${v.d72!=null?" · +"+Math.round(v.d72)+" cm 72 h":""}</div></div></div>`).join("")+
+      `<div class="mut" style="font-size:11px;margin-top:6px">Schneehöhe auf flachem, windgeschütztem Messfeld. Zuwachs = Differenz der Schneehöhe (Setzung nicht eingerechnet). Daten: <a href="https://www.slf.ch" target="_blank">WSL-Institut für Schnee- und Lawinenforschung SLF</a></div>`;
+  }catch(e){const b=el();if(b)b.innerHTML='Keine SLF-Messstation in der Nähe erreichbar. <a href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/messwerte/" target="_blank">SLF-Messwerte</a>'}
 }
 
 /* ---------- Lifte & Pisten (Overpass/OSM) ---------- */
@@ -1245,7 +1255,9 @@ async function loadWx(p){
         <span class="wp">${d.snowfall_sum[k]>0?'<span class="sn">❄ '+d.snowfall_sum[k].toFixed(0)+' cm</span>':d.precipitation_sum[k]>0?"💧 "+d.precipitation_sum[k].toFixed(0)+" mm":""}<br><span class="mut">${d.precipitation_probability_max?.[k]??"–"}% · ☀ ${(d.sunshine_duration[k]/3600).toFixed(0)} h · 💨 ${Math.round(d.wind_speed_10m_max[k])}</span></span></div>`;
     });
     html+='</div><div class="mut" style="font-size:11px;margin-top:6px">Daten: Open-Meteo (u.a. MeteoSchweiz-Modelle)</div>';
+    html+='<div class="card" style="margin-top:12px"><div id="wxMeas" class="mut">Lade SLF-Messwerte …</div></div>';
     out.innerHTML=html;
+    measuredSnow(p.lat,p.lon,"#wxMeas",3);
     $("#wxFavBtn").onclick=()=>{let f=wxFavs();const i=f.findIndex(x=>x.lat===p.lat&&x.lon===p.lon);
       if(i>=0)f.splice(i,1);else f.push(p);try{localStorage.setItem("ski_wxfav",JSON.stringify(f.slice(0,12)))}catch(e){}
       renderWxFavs();pushAlerts();renderAlertUI();$("#wxFavBtn").textContent=i>=0?"☆ Merken":"★ Favorit"};
@@ -1467,13 +1479,14 @@ function openPark(p){
   const q=encodeURIComponent("Snowpark "+(p.area||parkName(p)));
   openSheet(`<h2 style="margin-top:4px">🛹 ${esc(parkName(p))}</h2><div class="mut">${esc(p.area||"Snowpark")}${p.diff?" · "+esc(p.diff):""}${p.lit?" · beleuchtet":""}</div>
    ${p.desc?`<p style="margin:8px 0 0">${esc(p.desc)}</p>`:""}
-   <div class="card" style="margin-top:10px"><b>Wetter &amp; Schnee am Park</b><div id="pkWx" class="mut" style="margin-top:6px">Lädt …</div></div>
+   <div class="card" style="margin-top:10px"><b>Wetter &amp; Schnee am Park</b><div id="pkMeas" class="mut" style="margin:6px 0 10px">Lädt Messwerte …</div><div id="pkWx" class="mut">Lädt …</div></div>
    <div class="card"><b>So kommst du hin</b><div id="routeBox" class="mut" style="margin-top:6px">Berechne Route …</div></div>
    <div class="row" style="flex-wrap:wrap">${p.web?`<a class="btn sm ghost" style="text-decoration:none" href="${esc(/^https?:/.test(p.web)?p.web:"https://"+p.web)}" target="_blank">Webseite</a>`:""}
    <a class="btn sm ghost" style="text-decoration:none" href="https://www.google.com/search?q=${q}+Obstacles+heute" target="_blank">Park-Infos suchen</a>
    <a class="btn sm ghost" style="text-decoration:none" href="https://www.google.com/search?q=${q}+Webcam" target="_blank">📷 Webcam</a></div>
    <p class="mut" style="font-size:11px">Ob der Park offen ist und welche Obstacles stehen, steht auf der Seite des Skigebiets.</p>`);
   miniWx(p.lat,p.lon,"#pkWx");
+  measuredSnow(p.lat,p.lon,"#pkMeas",2);
   routeTo([p.lat,p.lon],null);
 }
 $("#lyPark").onchange=e=>e.target.checked?parkLayer.addTo(map):map.removeLayer(parkLayer);
