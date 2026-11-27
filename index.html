@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ski Schweiz">
+<title>Ski Schweiz</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  --bg:#0b1220; --panel:#121b2e; --panel2:#1a2540; --line:#26324f;
+  --txt:#e8eefc; --mut:#8fa0c2; --acc:#4fb3ff; --ok:#3ddc97; --warn:#ffb020; --bad:#ff5a5f;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#map{position:absolute;top:0;left:0;right:0;bottom:calc(64px + var(--sb))}
+.view{position:absolute;top:0;left:0;right:0;bottom:calc(64px + var(--sb));overflow-y:auto;padding:calc(16px + var(--st)) 16px 24px;display:none;background:var(--bg)}
+.view.on{display:block}
+nav{position:absolute;left:0;right:0;bottom:0;height:calc(64px + var(--sb));display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav button.on{color:var(--acc)}
+nav svg{width:22px;height:22px}
+h1{font-size:22px;margin:4px 0 12px}
+h2{font-size:17px;margin:18px 0 8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.mut{color:var(--mut);font-size:13px}
+.row{display:flex;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--panel2);border-radius:12px;padding:10px}
+.stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mut);font-size:12px}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:600;font-size:15px;background:var(--acc);color:#04111f}
+.btn.red{background:var(--bad);color:#fff}
+.btn.ghost{background:var(--panel2);color:var(--txt)}
+.btn.sm{padding:7px 11px;font-size:13px;border-radius:10px}
+.wide{width:100%}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:var(--panel2)}
+/* sheet */
+#sheet{max-width:640px;margin:0 auto;position:absolute;left:0;right:0;bottom:calc(64px + var(--sb));max-height:62%;background:var(--panel);border-top-left-radius:18px;border-top-right-radius:18px;border-top:1px solid var(--line);transform:translateY(110%);transition:transform .25s ease;z-index:1000;display:flex;flex-direction:column}
+#sheet.open{transform:none}
+#sheet .grab{width:42px;height:5px;background:var(--line);border-radius:3px;margin:8px auto 4px}
+#sheetBody{overflow-y:auto;padding:4px 16px 16px}
+#sheet .close{position:absolute;right:10px;top:8px;background:var(--panel2);border:0;color:var(--txt);width:32px;height:32px;border-radius:50%;font-size:18px}
+.wx{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.wx .d{min-width:74px;background:var(--panel2);border-radius:12px;padding:8px;text-align:center;font-size:12px}
+.wx .d .ic{font-size:22px}
+.wx .d .sn{color:#9fd8ff;font-weight:600}
+.lv{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;font-weight:800;color:#000}
+.lv1{background:#ccff66}.lv2{background:#ffff00}.lv3{background:#ff9900}.lv4{background:#ff0000;color:#fff}.lv5{background:#a50000;color:#fff;background-image:repeating-linear-gradient(45deg,#000 0 4px,#a50000 4px 8px)}
+.list{max-height:220px;overflow-y:auto;font-size:13px}
+.list div{padding:5px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+/* map controls */
+.fab{position:absolute;right:12px;z-index:900;width:46px;height:46px;border-radius:50%;border:0;background:var(--panel);color:var(--txt);box-shadow:0 2px 10px #0008;display:flex;align-items:center;justify-content:center}
+.fab svg{width:22px;height:22px}
+#layersPanel{position:absolute;right:66px;top:calc(12px + var(--st));z-index:950;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:none;min-width:210px;font-size:14px}
+#layersPanel label{display:flex;align-items:center;gap:8px;padding:5px 0}
+#layersPanel .h{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-top:6px}
+#search{position:absolute;left:12px;right:70px;top:calc(12px + var(--st));max-width:480px;z-index:900}
+#search input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:15px;outline:none}
+#results{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-top:6px;max-height:260px;overflow-y:auto;display:none}
+#results div{padding:10px 14px;border-bottom:1px solid var(--line)}
+#trackBadge{position:absolute;left:12px;top:calc(64px + var(--st));z-index:900;background:var(--bad);color:#fff;padding:6px 10px;border-radius:99px;font-size:13px;font-weight:700;display:none}
+#toast{position:absolute;left:50%;bottom:calc(84px + var(--sb));transform:translateX(-50%);background:#000c;color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;z-index:2000;display:none;max-width:90%}
+.leaflet-container{background:#1c2338}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--txt)}
+.leaflet-popup-content{margin:10px 12px;font-size:13px}
+.area-ic{background:var(--acc);border:2px solid #fff;border-radius:50%;box-shadow:0 1px 6px #0009}
+.fr-ic{background:#ff7a1a;border:2px solid #fff;border-radius:4px;transform:rotate(45deg);box-shadow:0 1px 6px #0009}
+.lift-lbl{background:#111d;color:#ffd400;font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;white-space:nowrap;border:1px solid #ffd40066;transform:translate(-50%,-140%)}
+.me-ic{background:#3ddc97;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px #3ddc9744}
+.warnbox{border-left:4px solid var(--warn);background:#2a2214;padding:10px 12px;border-radius:8px;font-size:13px;margin:10px 0}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+<div id="search"><input id="q" placeholder="Skigebiet suchen …" autocomplete="off"><div id="results"></div></div>
+<button class="fab" id="btnLayers" style="top:calc(12px + var(--st))" title="Ebenen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></button>
+<button class="fab" id="btnLocate" style="top:calc(66px + var(--st))" title="Mein Standort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+<div id="trackBadge">● REC</div>
+<div id="layersPanel">
+  <div class="h">Grundkarte</div>
+  <label><input type="radio" name="base" value="street" checked> Strassenkarte</label>
+  <label><input type="radio" name="base" value="esri"> Topo (Gelände)</label>
+  <label><input type="radio" name="base" value="topo"> swisstopo Landeskarte</label>
+  <label><input type="radio" name="base" value="winter"> swisstopo Winterkarte</label>
+  <label><input type="radio" name="base" value="otm"> OpenTopoMap</label>
+  <label><input type="radio" name="base" value="sat"> Satellit</label>
+  <div class="h">Ebenen</div>
+  <label><input type="checkbox" id="lyPistes" checked> Lifte &amp; Pisten</label>
+  <label><input type="checkbox" id="lyTour"> Skitourenrouten (SAC/swisstopo)</label>
+  <label><input type="checkbox" id="lyShoe"> Schneeschuhrouten</label>
+  <label><input type="checkbox" id="lySlope"> Hangneigung &gt; 30°</label>
+  <label><input type="checkbox" id="lyWild"> Wildruhezonen</label>
+  <label><input type="checkbox" id="lyAval"> Lawinengefahr (SLF)</label>
+  <label><input type="checkbox" id="lyFree" checked> Freeride-Spots</label>
+</div>
+
+<div id="sheet"><div class="grab"></div><button class="close" id="sheetClose">×</button><div id="sheetBody"></div></div>
+
+<!-- TRACKING -->
+<section class="view" id="vTrack">
+  <h1>Tracking</h1>
+  <div class="grid">
+    <div class="stat"><b id="tSpeed">0</b><span>km/h aktuell</span></div>
+    <div class="stat"><b id="tMax">0</b><span>km/h max</span></div>
+    <div class="stat"><b id="tDist">0.00</b><span>km Distanz</span></div>
+    <div class="stat"><b id="tTime">0:00:00</b><span>Zeit</span></div>
+    <div class="stat"><b id="tVert">0</b><span>Hm Abfahrt</span></div>
+    <div class="stat"><b id="tRuns">0</b><span>Abfahrten</span></div>
+    <div class="stat"><b id="tAlt">–</b><span>m ü. M.</span></div>
+    <div class="stat"><b id="tAcc">–</b><span>GPS-Genauigkeit (m)</span></div>
+  </div>
+  <div style="margin:14px 0" class="row">
+    <button class="btn wide" id="btnStart">Tracking starten</button>
+  </div>
+  <p class="mut">Tipp: Display bleibt während dem Tracking an. Handy in die Innentasche, nicht in den Rucksack – sonst leidet das GPS.</p>
+  <h2>Abfahrten dieser Session</h2>
+  <div id="runList" class="mut">Noch keine Abfahrten.</div>
+</section>
+
+<!-- FREERIDE / TOUREN -->
+<section class="view" id="vFree">
+  <h1>Freeride &amp; Touren</h1>
+  <div class="warnbox"><b>Achtung:</b> Abseits der Pisten gibt es keine Sicherung. Nur mit LVS, Schaufel, Sonde, Ausbildung – und nach Check des aktuellen <a href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/" target="_blank">SLF-Lawinenbulletins</a>. Zeiten/Infos sind Richtwerte.</div>
+  <div class="card">
+    <b>Skitourenrouten</b>
+    <p class="mut" style="margin:6px 0 10px">Alle offiziellen SAC-Skitouren der Schweiz als Kartenebene. Auf eine Route tippen zeigt Infos (Name, Start, Ziel, Schwierigkeit).</p>
+    <button class="btn sm" id="btnShowTours">Auf Karte zeigen</button>
+  </div>
+  <h2>Freeride-Klassiker</h2>
+  <div id="frList"></div>
+</section>
+
+<!-- VERLAUF -->
+<section class="view" id="vHist">
+  <h1>Verlauf</h1>
+  <div id="histList" class="mut">Noch keine gespeicherten Sessions.</div>
+</section>
+
+<nav>
+  <button data-v="map" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Karte</button>
+  <button data-v="vTrack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Tracking</button>
+  <button data-v="vFree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 20 6-11 4 6 3-4 5 9z"/></svg>Freeride</button>
+  <button data-v="vHist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 3"/></svg>Verlauf</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ================= DATEN ================= */
+// [Name, Region, lat, lon, Gipfelhöhe m, Radius für Pisten-Abfrage m]
+const AREAS = [
+ ["Disentis 3000","Surselva",46.690,8.835,2833,5000],
+ ["Sedrun-Oberalp (SkiArena Andermatt-Sedrun)","Surselva",46.672,8.740,2500,6000],
+ ["Andermatt Gemsstock / Nätschen","Uri",46.628,8.595,2961,5000],
+ ["Laax / Flims / Falera","Surselva",46.835,9.235,3018,7000],
+ ["Brigels / Breil","Surselva",46.772,9.065,2418,4500],
+ ["Obersaxen Mundaun","Surselva",46.735,9.115,2310,5000],
+ ["Vals","Surselva",46.615,9.180,2900,4000],
+ ["Splügen","Graubünden",46.545,9.320,2215,3500],
+ ["Davos Klosters (Parsenn/Jakobshorn)","Graubünden",46.815,9.845,2844,8000],
+ ["Arosa Lenzerheide","Graubünden",46.755,9.610,2865,8000],
+ ["Savognin","Graubünden",46.590,9.610,2713,4500],
+ ["St. Moritz Corviglia","Engadin",46.505,9.820,3057,5000],
+ ["Corvatsch / Furtschellas","Engadin",46.420,9.800,3303,5000],
+ ["Diavolezza / Lagalb","Engadin",46.410,9.970,2978,4000],
+ ["Scuol Motta Naluns","Engadin",46.785,10.290,2783,5000],
+ ["Samnaun (Silvretta Arena)","Graubünden",46.950,10.340,2872,7000],
+ ["Zermatt Matterhorn Paradise","Wallis",45.995,7.735,3883,9000],
+ ["Saas-Fee","Wallis",46.095,7.925,3600,5000],
+ ["Grächen","Wallis",46.198,7.820,2868,4000],
+ ["Aletsch Arena","Wallis",46.385,8.035,2869,6000],
+ ["Belalp","Wallis",46.370,7.975,3112,4000],
+ ["Lauchernalp Lötschental","Wallis",46.415,7.785,3111,3500],
+ ["Leukerbad Torrent","Wallis",46.390,7.640,2610,3500],
+ ["Crans-Montana","Wallis",46.325,7.480,3000,6000],
+ ["Grimentz-Zinal","Wallis",46.165,7.585,2900,6000],
+ ["Verbier (4 Vallées)","Wallis",46.095,7.245,3330,7000],
+ ["Nendaz / Veysonnaz (4 Vallées)","Wallis",46.170,7.320,3330,6000],
+ ["Champéry (Portes du Soleil)","Wallis",46.180,6.860,2466,6000],
+ ["Villars-Gryon","Waadt",46.310,7.080,2120,5000],
+ ["Les Diablerets / Glacier 3000","Waadt",46.340,7.200,2971,5000],
+ ["Moléson","Freiburg",46.550,7.020,2002,2500],
+ ["Gstaad","Berner Oberland",46.470,7.290,2200,7000],
+ ["Adelboden-Lenk","Berner Oberland",46.470,7.530,2357,8000],
+ ["Mürren-Schilthorn","Berner Oberland",46.560,7.880,2971,4000],
+ ["Grindelwald-Wengen (Kleine Scheidegg)","Berner Oberland",46.590,7.970,2500,7000],
+ ["Grindelwald First","Berner Oberland",46.650,8.060,2501,4000],
+ ["Meiringen-Hasliberg","Berner Oberland",46.750,8.210,2433,5000],
+ ["Melchsee-Frutt","Obwalden",46.775,8.270,2255,3500],
+ ["Engelberg Titlis","Obwalden",46.800,8.410,3028,6000],
+ ["Sörenberg","Luzern",46.820,8.030,2350,5000],
+ ["Klewenalp","Nidwalden",46.940,8.480,1950,3500],
+ ["Stoos","Schwyz",46.980,8.665,1922,3000],
+ ["Hoch-Ybrig","Schwyz",47.020,8.790,2200,3500],
+ ["Braunwald","Glarus",46.940,8.995,1900,3000],
+ ["Elm","Glarus",46.915,9.175,2105,3000],
+ ["Flumserberg","St. Gallen",47.085,9.285,2222,5000],
+ ["Pizol","St. Gallen",47.000,9.420,2227,5000],
+ ["Toggenburg (Wildhaus/Chäserrugg)","St. Gallen",47.190,9.330,2262,5000],
+ ["Airolo","Tessin",46.535,8.615,2250,3500],
+ ["Bosco Gurin","Tessin",46.315,8.490,2400,2500]
+];
+// Freeride-Klassiker (Richtwerte)
+const FREERIDES = [
+ {n:"Guspis-Tal",a:"Andermatt Gemsstock",lat:46.602,lon:8.611,lv:"schwer",hm:"ca. 1500 Hm",t:"1–2 h",
+  z:"Mit der Gondel auf den Gemsstock (2961 m). Vom Gipfel Richtung Süden ins Guspistal einfahren, Abfahrt durchs Tal bis Hospental. Zurück nach Andermatt per Bus oder Zug.",
+  h:"Steile Einfahrt, exponiert. Nur bei stabilen Verhältnissen."},
+ {n:"Galtiberg",a:"Engelberg Titlis",lat:46.775,lon:8.430,lv:"schwer",hm:"ca. 2000 Hm",t:"2–3 h",
+  z:"Mit Titlis Xpress und Rotair auf den Klein Titlis. Über den Gletscher Richtung Galtiberg und durchs Tal bis Engelberg (Talboden). Zu Fuss/Bus zurück zur Talstation.",
+  h:"Gletscher (Spalten!), lange Abfahrt, Guide empfohlen."},
+ {n:"Laub",a:"Engelberg Titlis",lat:46.800,lon:8.445,lv:"mittel–schwer",hm:"ca. 1000 Hm",t:"30–60 min",
+  z:"Mit den Titlis-Bahnen bis Stand/Trübsee, Querung zum Einstieg der Laub. Sehr gleichmässiger, breiter Steilhang hinunter Richtung Engelberg.",
+  h:"Grosser, gleichmässig steiler Hang (ca. 35°) – klassischer Lawinenhang."},
+ {n:"Diavolezza Gletscherabfahrt",a:"Diavolezza",lat:46.412,lon:9.966,lv:"mittel",hm:"ca. 1100 Hm",t:"1–1.5 h",
+  z:"Mit der Diavolezza-Bahn hoch (2978 m). Markierte, nicht präparierte Route über den Pers- und Morteratschgletscher bis Bahnhof Morteratsch. Mit der RhB zurück zur Talstation.",
+  h:"Auf der markierten Route bleiben – Spaltengefahr daneben."},
+ {n:"Hahnensee-Abfahrt",a:"Corvatsch",lat:46.465,lon:9.800,lv:"mittel",hm:"ca. 1500 Hm",t:"45–75 min",
+  z:"Von Corvatsch/Furtschellas über die Hahnensee-Route bis St. Moritz Bad. Mit dem Bus zurück nach Surlej.",
+  h:"Lange Talabfahrt, Ende oft wenig Schnee."},
+ {n:"Parsenn – Küblis",a:"Davos Klosters",lat:46.830,lon:9.810,lv:"mittel",hm:"ca. 2000 Hm",t:"45–90 min",
+  z:"Mit der Parsennbahn aufs Weissfluhjoch. Lange Talabfahrt über Cotschna/Serneus Richtung Küblis. Mit der RhB zurück nach Davos.",
+  h:"Klassische, sehr lange Abfahrt (ca. 12 km); unten teils schneearm."},
+ {n:"Mont Gelé",a:"Verbier",lat:46.105,lon:7.270,lv:"schwer",hm:"ca. 700 Hm",t:"30–60 min",
+  z:"Mit der Mont-Gelé-Bahn (bedient nur Freeride-Gelände) auf 3023 m. Mehrere steile Couloirs/Hänge Richtung Tortin oder Attelas.",
+  h:"Sehr steil und felsig – Expertengelände."},
+ {n:"Triftji (Stockhorn)",a:"Zermatt",lat:45.990,lon:7.810,lv:"mittel–schwer",hm:"ca. 600 Hm",t:"20–40 min",
+  z:"Über Gornergrat/Rote Nase ins Stockhorn-Gebiet. Ungepistete, markierte Buckelpisten-Route Triftji Richtung Gant.",
+  h:"Markierte Skiroute, nicht präpariert. Buckel!"},
+ {n:"Gendusas / Péz Ault",a:"Disentis 3000",lat:46.668,lon:8.840,lv:"mittel–schwer",hm:"ca. 600–1000 Hm",t:"30–60 min",
+  z:"Mit der Sesselbahn Gendusas hoch. Viele Freeride-Hänge rund um den Péz Ault zurück Richtung Caischavedra – bei guten Verhältnissen bis ins Tal.",
+  h:"Disentis ist bekannt fürs Freeriden; Hänge sind teils steil und nordexponiert."}
+];
+
+/* ================= HELFER ================= */
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(m,ms=2600){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",ms)}
+function hav(a,b,c,d){const R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r;const h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function fmtT(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0")}
+async function getJSON(url,opt={},ms=20000){
+  const c=new AbortController();const id=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(url,{...opt,signal:c.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json()}
+  finally{clearTimeout(id)}
+}
+function pointInRing(pt,ring){let x=pt[0],y=pt[1],ins=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins}return ins}
+function pointInGeom(pt,g){
+  if(!g)return false;
+  const polys=g.type==="Polygon"?[g.coordinates]:g.type==="MultiPolygon"?g.coordinates:[];
+  return polys.some(p=>pointInRing(pt,p[0])&&!p.slice(1).some(h=>pointInRing(pt,h)));
+}
+const WMO={0:"☀️",1:"🌤️",2:"⛅",3:"☁️",45:"🌫️",48:"🌫️",51:"🌦️",53:"🌦️",55:"🌧️",56:"🌧️",57:"🌧️",61:"🌧️",63:"🌧️",65:"🌧️",66:"🌧️",67:"🌧️",71:"🌨️",73:"🌨️",75:"❄️",77:"🌨️",80:"🌦️",81:"🌧️",82:"⛈️",85:"🌨️",86:"❄️",95:"⛈️",96:"⛈️",99:"⛈️"};
+const DAYS=["So","Mo","Di","Mi","Do","Fr","Sa"];
+
+/* ================= KARTE ================= */
+const map=L.map("map",{zoomControl:false,attributionControl:true}).setView([46.75,8.3],8);
+const swiss=(layer,ext,o={})=>L.tileLayer(`https://wmts.geo.admin.ch/1.0.0/${layer}/default/current/3857/{z}/{x}/{y}.${ext}`,{maxZoom:19,maxNativeZoom:18,attribution:"© swisstopo",...o});
+const BASES={
+  street:L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{subdomains:"abcd",maxZoom:20,attribution:"© OpenStreetMap, © CARTO"}),
+  esri:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, HERE, Garmin, OSM"}),
+  topo:swiss("ch.swisstopo.pixelkarte-farbe","jpeg"),
+  winter:swiss("ch.swisstopo.pixelkarte-farbe-winter","jpeg"),
+  otm:L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenTopoMap, © OSM"}),
+  sat:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, Maxar"})
+};
+// Automatischer Fallback, falls ein Kartenanbieter nicht lädt
+const BASE_ORDER=["street","esri","topo","otm"];
+let curBaseKey="street",tileOk=0,tileErr=0;
+Object.entries(BASES).forEach(([k,l])=>{
+  l.on("tileload",()=>{if(k===curBaseKey)tileOk++});
+  l.on("tileerror",()=>{
+    if(k!==curBaseKey)return;
+    tileErr++;
+    if(tileOk===0&&tileErr>=6){
+      const nx=BASE_ORDER[BASE_ORDER.indexOf(k)+1];
+      if(nx){setBase(nx);toast("Karte lädt nicht – wechsle Anbieter …")}
+      else toast("Kartenbilder werden blockiert. Öffne die App über ihre Web-Adresse (GitHub Pages).",6000);
+    }
+  });
+});
+function setBase(k){
+  map.removeLayer(BASES[curBaseKey]);curBaseKey=k;tileOk=0;tileErr=0;BASES[k].addTo(map);
+  const r=document.querySelector(`input[name=base][value=${k}]`);if(r)r.checked=true;
+}
+BASES.street.addTo(map);
+const OVER={
+    lyTour:swiss("ch.swisstopo-karto.skitouren","png",{zIndex:6,opacity:.9}),
+  lyShoe:swiss("ch.swisstopo-karto.schneeschuhrouten","png",{zIndex:6}),
+  lySlope:swiss("ch.swisstopo.hangneigung-ueber_30","png",{zIndex:4,opacity:.55}),
+  lyWild:swiss("ch.bafu.wrz-wildruhezonen_portal","png",{zIndex:4,opacity:.6})
+};
+map.attributionControl.setPrefix(false);
+
+document.querySelectorAll('input[name=base]').forEach(r=>r.onchange=()=>setBase(r.value));
+$("#lyPistes").onchange=e=>{if(e.target.checked){osmLayer.addTo(map);autoOSM()}else{map.removeLayer(osmLayer);map.removeLayer(liftLabels)}};
+Object.keys(OVER).forEach(k=>{$("#"+k).onchange=e=>e.target.checked?OVER[k].addTo(map):map.removeLayer(OVER[k])});
+$("#btnLayers").onclick=()=>{const p=$("#layersPanel");p.style.display=p.style.display==="block"?"none":"block"};
+map.on("click",()=>{$("#layersPanel").style.display="none";$("#results").style.display="none"});
+
+// Skigebiete-Marker
+const areaLayer=L.layerGroup().addTo(map);
+AREAS.forEach((a,i)=>{
+  const m=L.marker([a[2],a[3]],{icon:L.divIcon({className:"area-ic",iconSize:[16,16]}),title:a[0]}).addTo(areaLayer);
+  m.bindTooltip(a[0],{direction:"top",offset:[0,-8]});
+  m.on("click",e=>{L.DomEvent.stopPropagation(e);openArea(i)});
+});
+
+// Freeride-Marker
+const frLayer=L.layerGroup().addTo(map);
+FREERIDES.forEach((f,i)=>{
+  L.marker([f.lat,f.lon],{icon:L.divIcon({className:"fr-ic",iconSize:[13,13]})}).addTo(frLayer)
+   .on("click",e=>{L.DomEvent.stopPropagation(e);openFreeride(i)});
+});
+$("#lyFree").onchange=e=>e.target.checked?frLayer.addTo(map):map.removeLayer(frLayer);
+
+/* ---------- Suche ---------- */
+$("#q").oninput=()=>{
+  const v=$("#q").value.trim().toLowerCase(),R=$("#results");
+  if(!v){R.style.display="none";return}
+  const hits=AREAS.map((a,i)=>[a,i]).filter(([a])=>(a[0]+" "+a[1]).toLowerCase().includes(v)).slice(0,12);
+  R.innerHTML=hits.length?hits.map(([a,i])=>`<div data-i="${i}"><b>${esc(a[0])}</b><br><span class="mut">${esc(a[1])}</span></div>`).join(""):'<div class="mut">Nichts gefunden</div>';
+  R.style.display="block";
+  R.querySelectorAll("[data-i]").forEach(d=>d.onclick=()=>{R.style.display="none";$("#q").value="";$("#q").blur();openArea(+d.dataset.i)});
+};
+
+/* ---------- Bottom-Sheet ---------- */
+function openSheet(html){$("#sheetBody").innerHTML=html;$("#sheet").classList.add("open")}
+function closeSheet(){$("#sheet").classList.remove("open")}
+$("#sheetClose").onclick=closeSheet;
+
+/* ================= SKIGEBIET-DETAIL ================= */
+const osmLayer=L.layerGroup().addTo(map);   // Lifte & Pisten (Vektor, aus OSM)
+const liftLabels=L.layerGroup();             // Liftnamen ab Zoom 14
+const drawnIds=new Set();
+function drawOSM(els){
+  els.forEach(e=>{
+    if(drawnIds.has(e.id)||!e.geometry)return;drawnIds.add(e.id);
+    const ll=e.geometry.map(g=>[g.lat,g.lon]),t=e.tags||{};
+    if(t.aerialway){
+      const pop=`<b>${esc(t.name||"Lift")}</b><br>${LIFT[t.aerialway]||t.aerialway}${t["aerialway:capacity"]?"<br>"+t["aerialway:capacity"]+" P/h":""}${t["aerialway:occupancy"]?"<br>"+t["aerialway:occupancy"]+" Pers./Kabine":""}`;
+      L.polyline(ll,{color:"#111",weight:6,opacity:.95}).addTo(osmLayer).bindPopup(pop);
+      L.polyline(ll,{color:"#ffd400",weight:3,dashArray:"8 6",interactive:false}).addTo(osmLayer);
+      [ll[0],ll[ll.length-1]].forEach(p=>L.circleMarker(p,{radius:4,color:"#111",weight:2,fillColor:"#ffd400",fillOpacity:1}).addTo(osmLayer).bindPopup(pop));
+      if(t.name){const mid=ll[Math.floor(ll.length/2)];
+        L.marker(mid,{icon:L.divIcon({className:"lift-lbl",html:"🚡 "+esc(t.name),iconSize:null}),interactive:false}).addTo(liftLabels)}
+    }else{
+      const isTour=t["piste:type"]==="skitour";
+      const dif=DIFF[t["piste:difficulty"]]||["#888","?"];
+      const free=/expert|freeride|extreme/.test(t["piste:difficulty"]||"")||t["piste:grooming"]==="backcountry";
+      L.polyline(ll,{color:"#fff",weight:isTour?0:7,opacity:.7,interactive:false}).addTo(osmLayer);
+      L.polyline(ll,{color:isTour?"#b04dff":dif[0],weight:isTour?2.5:4,opacity:.95,dashArray:(isTour||free)?"5 6":null})
+       .addTo(osmLayer)
+       .bindPopup(`<b>${esc(t["piste:name"]||t.name||(t["piste:ref"]?"Piste "+t["piste:ref"]:"Piste"))}</b><br>${isTour?"Skitourenroute":dif[1]}${t["piste:grooming"]==="backcountry"?" · ungepistet":""}`);
+    }
+  });
+}
+// Automatisch Lifte/Pisten für sichtbaren Ausschnitt laden (ab Zoom 12)
+const doneBoxes=[];let osmTimer=null,osmBusy=false;
+function autoOSM(){
+  clearTimeout(osmTimer);
+  const z=map.getZoom();
+  if(z>=14)liftLabels.addTo(map);else map.removeLayer(liftLabels);
+  if(z<12||!$("#lyPistes").checked)return;
+  osmTimer=setTimeout(async()=>{
+    const b=map.getBounds();
+    if(doneBoxes.some(d=>d.contains(b))||osmBusy)return;
+    const pb=b.pad(0.3);osmBusy=true;
+    const bb=`${pb.getSouth()},${pb.getWest()},${pb.getNorth()},${pb.getEast()}`;
+    const q=`[out:json][timeout:25];(way["aerialway"]["aerialway"!~"zip_line|goods|pylon|station"](${bb});way["piste:type"~"downhill|skitour"](${bb}););out tags geom;`;
+    try{const j=await overpass(q);drawOSM(j.elements);doneBoxes.push(pb);
+        const n=j.elements.filter(e=>e.tags&&e.tags.aerialway).length;if(n)toast(n+" Liftabschnitte geladen",1500)}
+    catch(e){toast("Lifte konnten nicht geladen werden (Overpass)")}
+    finally{osmBusy=false}
+  },500);
+}
+map.on("moveend zoomend",autoOSM);
+let pisteCache={};     // key -> {ways:[]}
+let loadedPistes=[];   // für Abfahrts-Erkennung beim Tracking
+const DIFF={novice:["#2ecc40","Anfänger"],easy:["#1e90ff","Blau"],intermediate:["#ff3b30","Rot"],advanced:["#111","Schwarz"],expert:["#ff8c00","Experte"],freeride:["#ff8c00","Freeride"],extreme:["#ff8c00","Extrem"]};
+
+async function openArea(i){
+  const a=AREAS[i];
+  map.flyTo([a[2],a[3]],13,{duration:.8});
+  openSheet(`<h2 style="margin-top:4px">${esc(a[0])}</h2><div class="mut">${esc(a[1])} · bis ${a[4]} m ü. M.</div>
+   <div id="avBox" class="card" style="margin-top:10px"><span class="mut">Lawinengefahr wird geladen …</span></div>
+   <div class="card"><b>Schnee</b><div id="snowBox" class="mut" style="margin-top:6px">Lädt …</div><div class="row" style="margin-top:10px;flex-wrap:wrap">
+      <a class="btn sm ghost" style="text-decoration:none" href="https://www.bergfex.ch/schweiz/schneewerte/" target="_blank">Bergfex Schneebericht</a>
+      <a class="btn sm ghost" style="text-decoration:none" href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/" target="_blank">SLF Schneesituation</a></div></div>
+   <div class="card"><b>Wetter (Berg, ${a[4]} m)</b><div id="wxBox" class="mut" style="margin-top:6px">Lädt …</div></div>
+   <div class="card"><b>Lifte &amp; Pisten</b><div id="lpBox" class="mut" style="margin-top:6px">Lädt Daten aus OpenStreetMap …</div></div>`);
+  loadWeather(a);
+  loadPistes(a);
+  loadAvalanche(a[2],a[3]).then(h=>{const b=$("#avBox");if(b)b.innerHTML=h});
+}
+
+/* ---------- Wetter & Schnee (Open-Meteo) ---------- */
+async function loadWeather(a){
+  const base="https://api.open-meteo.com/v1/forecast";
+  const p=`latitude=${a[2]}&longitude=${a[3]}&timezone=Europe%2FZurich`;
+  try{
+    const w=await getJSON(`${base}?${p}&elevation=${a[4]}&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,precipitation_sum,wind_speed_10m_max&hourly=snowfall,snow_depth,freezing_level_height&current=temperature_2m,weather_code,wind_speed_10m&past_days=3&forecast_days=7`);
+    const d=w.daily,today=new Date().toISOString().slice(0,10);
+    let html='<div class="wx">';
+    d.time.forEach((t,k)=>{
+      if(t<today)return;
+      const dt=new Date(t+"T12:00");
+      html+=`<div class="d"><div>${t===today?"Heute":DAYS[dt.getDay()]+" "+dt.getDate()+"."}</div><div class="ic">${WMO[d.weather_code[k]]||"❔"}</div>
+       <div>${Math.round(d.temperature_2m_max[k])}° / ${Math.round(d.temperature_2m_min[k])}°</div>
+       <div class="sn">${d.snowfall_sum[k]>0?"❄ "+d.snowfall_sum[k].toFixed(0)+" cm":"–"}</div>
+       <div class="mut" style="font-size:11px">💨 ${Math.round(d.wind_speed_10m_max[k])} km/h</div></div>`;
+    });
+    html+="</div>";
+    if(w.current)html=`<div style="margin-bottom:8px">Jetzt: <b>${WMO[w.current.weather_code]||""} ${Math.round(w.current.temperature_2m)}°C</b>, Wind ${Math.round(w.current.wind_speed_10m)} km/h</div>`+html;
+    // Nullgradgrenze heute Mittag
+    const h=w.hourly,now=Date.now();
+    let idx=h.time.findIndex(t=>new Date(t).getTime()>=now);if(idx<0)idx=h.time.length-1;
+    const fz=h.freezing_level_height?.[idx];
+    if(fz!=null)html+=`<div class="mut" style="margin-top:6px">Nullgradgrenze aktuell: ca. ${Math.round(fz/50)*50} m</div>`;
+    $("#wxBox").innerHTML=html;
+    // Schnee: Modell
+    const sum=(hrs)=>{let s=0;for(let k=Math.max(0,idx-hrs);k<idx;k++)s+=h.snowfall[k]||0;return s};
+    const sd=h.snow_depth?.[idx];
+    let sh=`<div class="grid" style="margin-top:4px">
+      <div class="stat"><b>${sd!=null?Math.round(sd*100):"–"}</b><span>cm Schneehöhe (Modell)</span></div>
+      <div class="stat"><b>${sum(24).toFixed(0)}</b><span>cm Neuschnee 24 h</span></div>
+      <div class="stat"><b>${sum(72).toFixed(0)}</b><span>cm Neuschnee 72 h</span></div>
+      <div class="stat"><b>${d.snowfall_sum.filter((_,k)=>d.time[k]>=today).reduce((x,y)=>x+y,0).toFixed(0)}</b><span>cm Prognose 7 Tage</span></div></div>
+      <div id="imisBox" class="mut" style="margin-top:8px">Suche nächste SLF-Messstation …</div>`;
+    $("#snowBox").innerHTML=sh;
+    loadIMIS(a);
+  }catch(e){$("#wxBox").textContent="Wetter konnte nicht geladen werden ("+e.message+").";$("#snowBox").textContent="–"}
+}
+
+/* ---------- Gemessene Schneehöhe (SLF IMIS, falls erreichbar) ---------- */
+let imisStations=null;
+async function loadIMIS(a){
+  const box=()=>$("#imisBox");
+  try{
+    if(!imisStations)imisStations=await getJSON("https://measurement-api.slf.ch/public/api/imis/stations",{},12000);
+    const st=(imisStations||[]).filter(s=>s.lat!=null&&s.lon!=null&&(!s.type||/SNOW/i.test(s.type)))
+      .map(s=>({...s,dd:hav(a[2],a[3],s.lat,s.lon)})).sort((x,y)=>x.dd-y.dd)[0];
+    if(!st||st.dd>25000)throw 0;
+    const ms=await getJSON(`https://measurement-api.slf.ch/public/api/imis/station/${encodeURIComponent(st.code)}/measurements`,{},12000);
+    const arr=Array.isArray(ms)?ms:(ms.data||[]);
+    const last=[...arr].reverse().find(m=>m.HS!=null||m.hs!=null);
+    if(!last)throw 0;
+    const hs=last.HS??last.hs;
+    const t=last.measure_date||last.date||"";
+    // Neuschnee 24h aus Differenz HS
+    const tLast=new Date(t).getTime();
+    const prev=arr.find(m=>(m.HS??m.hs)!=null&&tLast-new Date(m.measure_date||m.date).getTime()<=24*3600e3);
+    const diff=prev?Math.max(0,hs-(prev.HS??prev.hs)):null;
+    box().innerHTML=`📏 <b>Gemessen:</b> ${Math.round(hs)} cm Schnee`+(diff!=null?`, +${Math.round(diff)} cm in 24 h`:"")+
+      `<br><span>Station ${esc(st.label||st.code)}${st.elevation?" ("+st.elevation+" m)":""}, ${(st.dd/1000).toFixed(1)} km entfernt</span>`;
+  }catch(e){const b=box();if(b)b.innerHTML='Messwerte: <a href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/messwerte/" target="_blank">SLF Messwerte</a> · Modellwerte oben sind Schätzungen.'}
+}
+
+/* ---------- Lifte & Pisten (Overpass/OSM) ---------- */
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+async function overpass(q){
+  let err;
+  for(const u of OVERPASS){
+    try{return await getJSON(u,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}},30000)}catch(e){err=e}
+  }
+  throw err;
+}
+async function fetchPistes(lat,lon,r){
+  const key=lat.toFixed(3)+","+lon.toFixed(3)+","+r;
+  if(pisteCache[key])return pisteCache[key];
+  const q=`[out:json][timeout:25];(way["aerialway"]["aerialway"!~"zip_line|goods|pylon|station"](around:${r},${lat},${lon});way["piste:type"~"downhill|skitour"](around:${r},${lat},${lon}););out tags geom;`;
+  const j=await overpass(q);
+  return pisteCache[key]=j.elements.filter(e=>e.geometry);
+}
+const LIFT={cable_car:"Luftseilbahn",gondola:"Gondelbahn",mixed_lift:"Kombibahn",chair_lift:"Sesselbahn",drag_lift:"Skilift","t-bar":"Bügellift","j-bar":"Ankerlift",platter:"Tellerlift",rope_tow:"Seillift",magic_carpet:"Förderband",funicular:"Standseilbahn"};
+async function loadPistes(a){
+  const box=()=>$("#lpBox");
+  try{
+    const els=await fetchPistes(a[2],a[3],a[5]);
+    drawOSM(els);
+    const lifts=[],pistes=[];
+    els.forEach(e=>{const t=e.tags||{};if(t.aerialway)lifts.push(t);else pistes.push({t,ll:e.geometry.map(g=>[g.lat,g.lon])})});
+    loadedPistes=pistes.filter(p=>p.t["piste:type"]==="downhill");
+    const pname=p=>p.t["piste:name"]||p.t.name||(p.t["piste:ref"]?"Nr. "+p.t["piste:ref"]:null);
+    const uniq=(arr,f)=>[...new Map(arr.map(x=>[f(x),x])).values()];
+    const pl=uniq(pistes.filter(p=>p.t["piste:type"]==="downhill"&&pname(p)),pname);
+    const order=["novice","easy","intermediate","advanced","expert","freeride","extreme"];
+    pl.sort((x,y)=>order.indexOf(x.t["piste:difficulty"])-order.indexOf(y.t["piste:difficulty"]));
+    const ln=uniq(lifts.filter(l=>l.name),l=>l.name);
+    const cnt={};pistes.forEach(p=>{if(p.t["piste:type"]==="downhill"){const d=p.t["piste:difficulty"]||"?";cnt[d]=(cnt[d]||0)+1}});
+    box().innerHTML=`<div style="margin:2px 0 8px">${lifts.length} Lift-Abschnitte · ${loadedPistes.length} Pisten-Abschnitte · ${pistes.length-loadedPistes.length} Tourenrouten</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${Object.entries(cnt).map(([d,c])=>`<span class="pill"><span class="dot" style="background:${(DIFF[d]||["#888"])[0]};border:1px solid #fff4"></span>${(DIFF[d]||[0,"Unbekannt"])[1]} ${c}</span>`).join("")}</div>
+      <b style="color:var(--txt)">Lifte</b><div class="list">${ln.map(l=>`<div><span>${esc(l.name)}</span><span>${LIFT[l.aerialway]||l.aerialway}</span></div>`).join("")||'<div>Keine benannten Lifte</div>'}</div>
+      <b style="color:var(--txt);display:block;margin-top:10px">Pisten</b><div class="list">${pl.map(p=>`<div><span><span class="dot" style="background:${(DIFF[p.t["piste:difficulty"]]||["#888"])[0]};border:1px solid #fff4"></span>${esc(pname(p))}</span><span>${(DIFF[p.t["piste:difficulty"]]||[0,""])[1]}</span></div>`).join("")||'<div>Keine benannten Pisten</div>'}</div>
+      <div class="mut" style="margin-top:8px;font-size:11px">Daten: OpenStreetMap-Mitwirkende. Lifte = schwarz/gelb, Pisten nach Farbe.</div>`;
+  }catch(e){const b=box();if(b)b.innerHTML="Pistendaten nicht erreichbar ("+esc(e.message||"Timeout")+"). Die OpenSnowMap-Ebene zeigt Pisten trotzdem an."}
+}
+
+/* ---------- Lawinenbulletin (SLF) ---------- */
+let avGeo=null,avLayer=null;
+const LVL={low:1,moderate:2,considerable:3,high:4,very_high:5,"1":1,"2":2,"3":3,"4":4,"5":5};
+const LVLN=["","1 – gering","2 – mässig","3 – erheblich","4 – gross","5 – sehr gross"];
+function maxLevel(props){
+  let m=0;
+  (function walk(o){
+    if(!o||typeof o!=="object")return;
+    if(Array.isArray(o)){o.forEach(walk);return}
+    for(const k in o){
+      const v=o[k];
+      if((k==="mainValue"||k==="dangerRating"||k==="value")&&typeof v==="string"&&LVL[v.toLowerCase()])m=Math.max(m,LVL[v.toLowerCase()]);
+      else if(typeof v==="object")walk(v);
+    }
+  })(props);
+  return m;
+}
+async function getAval(){
+  if(avGeo)return avGeo;
+  avGeo=await getJSON("https://aws.slf.ch/api/bulletin/caaml/de/geojson",{},15000);
+  return avGeo;
+}
+async function loadAvalanche(lat,lon){
+  const link='<a href="https://whiterisk.ch" target="_blank">White Risk</a> · <a href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/" target="_blank">SLF-Bulletin</a>';
+  try{
+    const g=await getAval();
+    const feats=g.features||[];
+    const f=feats.find(f=>pointInGeom([lon,lat],f.geometry));
+    if(!f)throw 0;
+    const lv=maxLevel(f.properties);
+    if(!lv)throw 0;
+    return `<div class="row"><span class="lv lv${lv}">${lv}</span><div><b>Lawinengefahr: ${LVLN[lv]}</b><div class="mut">Höchste Stufe in dieser Region heute · ${link}</div></div></div>`;
+  }catch(e){return `<b>Lawinengefahr</b><div class="mut" style="margin-top:4px">Direkt nachschauen: ${link}</div>`}
+}
+$("#lyAval").onchange=async e=>{
+  if(!e.target.checked){if(avLayer)map.removeLayer(avLayer);return}
+  try{
+    const g=await getAval();
+    const col=["#ddd","#ccff66","#ffff00","#ff9900","#ff0000","#a50000"];
+    avLayer=L.geoJSON(g,{style:f=>{const l=maxLevel(f.properties);return{color:"#000",weight:.6,fillColor:col[l],fillOpacity:l?.45:.1}},
+      onEachFeature:(f,l)=>{const v=maxLevel(f.properties);l.bindPopup(`<b>Lawinengefahr ${LVLN[v]||"?"}</b>`)}}).addTo(map);
+    map.setView([46.75,8.3],8);
+  }catch(err){e.target.checked=false;toast("Lawinenbulletin nicht erreichbar – öffne whiterisk.ch")}
+};
+
+/* ---------- Skitouren-Info per Tipp ---------- */
+map.on("click",async e=>{
+  if(!map.hasLayer(OVER.lyTour)&&!map.hasLayer(OVER.lyShoe))return;
+  const b=map.getBounds(),s=map.getSize();
+  const layers=[map.hasLayer(OVER.lyTour)?"ch.swisstopo-karto.skitouren":null,map.hasLayer(OVER.lyShoe)?"ch.swisstopo-karto.schneeschuhrouten":null].filter(Boolean).join(",");
+  const u=`https://api3.geo.admin.ch/rest/services/api/MapServer/identify?geometryType=esriGeometryPoint&geometry=${e.latlng.lng},${e.latlng.lat}&sr=4326&layers=all:${layers}&tolerance=12&mapExtent=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&imageDisplay=${s.x},${s.y},96&returnGeometry=true&geometryFormat=geojson&lang=de`;
+  try{
+    const j=await getJSON(u,{},12000);
+    const r=(j.results||[])[0];if(!r)return;
+    const at=r.properties||r.attributes||{};
+    const skip=/^(id|bgdi|label|objectid|layer)/i;
+    const rows=Object.entries(at).filter(([k,v])=>v!=null&&v!==""&&!skip.test(k)&&String(v).length<200).slice(0,12)
+      .map(([k,v])=>`<div><span class="mut">${esc(k.replace(/_/g," "))}</span><span style="text-align:right">${esc(v)}</span></div>`).join("");
+    if(r.geometry){if(window._tourHL)map.removeLayer(window._tourHL);window._tourHL=L.geoJSON(r.geometry,{style:{color:"#ff2fd2",weight:5}}).addTo(map)}
+    openSheet(`<h2 style="margin-top:4px">${esc(at.name||at.label||r.layerName||"Tourenroute")}</h2><div class="mut">${esc(r.layerName||"")}</div>
+      <div id="avBox" class="card" style="margin-top:10px"><span class="mut">Lawinengefahr wird geladen …</span></div>
+      <div class="card list" style="max-height:none">${rows||"Keine Details"}</div>
+      <div class="mut" style="font-size:12px">Detail-Beschreibung: <a href="https://www.sac-cas.ch/de/huetten-und-touren/sac-tourenportal/" target="_blank">SAC-Tourenportal</a></div>`);
+    loadAvalanche(e.latlng.lat,e.latlng.lng).then(h=>{const x=$("#avBox");if(x)x.innerHTML=h});
+  }catch(err){}
+});
+
+/* ================= FREERIDE ================= */
+function frCard(f,i){return `<div class="card" data-fr="${i}"><div class="row" style="justify-content:space-between"><b>${esc(f.n)}</b><span class="pill">${esc(f.lv)}</span></div>
+  <div class="mut">${esc(f.a)} · ${esc(f.hm)} · ⏱ ${esc(f.t)}</div></div>`}
+$("#frList").innerHTML=FREERIDES.map(frCard).join("");
+document.querySelectorAll("[data-fr]").forEach(c=>c.onclick=()=>{show("map");openFreeride(+c.dataset.fr)});
+function openFreeride(i){
+  const f=FREERIDES[i];
+  map.flyTo([f.lat,f.lon],13,{duration:.8});
+  if(!$("#lySlope").checked){$("#lySlope").checked=true;OVER.lySlope.addTo(map)}
+  openSheet(`<h2 style="margin-top:4px">${esc(f.n)}</h2><div class="mut">${esc(f.a)} · Niveau: ${esc(f.lv)}</div>
+   <div id="avBox" class="card" style="margin-top:10px"><span class="mut">Lawinengefahr wird geladen …</span></div>
+   <div class="grid"><div class="stat"><b style="font-size:18px">${esc(f.hm)}</b><span>Höhenmeter</span></div><div class="stat"><b style="font-size:18px">${esc(f.t)}</b><span>Dauer (ca.)</span></div></div>
+   <div class="card" style="margin-top:10px"><b>So kommst du hin</b><p style="margin:6px 0 0">${esc(f.z)}</p></div>
+   <div class="warnbox">${esc(f.h)} Rote Fläche auf der Karte = Hänge über 30°.</div>`);
+  loadAvalanche(f.lat,f.lon).then(h=>{const x=$("#avBox");if(x)x.innerHTML=h});
+}
+$("#btnShowTours").onclick=()=>{$("#lyTour").checked=true;OVER.lyTour.addTo(map);show("map");toast("Tipp auf eine violette Route für Infos");if(map.getZoom()<11)map.setView(map.getCenter(),11)};
+
+/* ================= STANDORT ================= */
+let meMarker=null;
+$("#btnLocate").onclick=()=>{
+  if(!navigator.geolocation)return toast("GPS nicht verfügbar");
+  navigator.geolocation.getCurrentPosition(p=>{
+    const ll=[p.coords.latitude,p.coords.longitude];
+    if(!meMarker)meMarker=L.marker(ll,{icon:L.divIcon({className:"me-ic",iconSize:[16,16]})}).addTo(map);else meMarker.setLatLng(ll);
+    map.flyTo(ll,14);
+  },e=>toast("Standort nicht verfügbar: "+e.message),{enableHighAccuracy:true,timeout:15000});
+};
+
+/* ================= TRACKING ================= */
+let T=null,watchId=null,wakeLock=null,trackLine=null,tick=null;
+function newSession(){return{start:Date.now(),pts:[],dist:0,max:0,vert:0,runs:[],cur:null,altRef:null,dir:0,area:null}}
+async function startTracking(){
+  if(!navigator.geolocation)return toast("GPS nicht verfügbar");
+  T=newSession();
+  trackLine=L.polyline([],{color:"#3ddc97",weight:4}).addTo(map);
+  try{wakeLock=await navigator.wakeLock?.request("screen")}catch(e){}
+  watchId=navigator.geolocation.watchPosition(onPos,e=>toast("GPS-Fehler: "+e.message),{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  tick=setInterval(renderTrack,1000);
+  $("#btnStart").textContent="Tracking stoppen & speichern";$("#btnStart").classList.add("red");
+  $("#trackBadge").style.display="block";
+  toast("Tracking läuft – warte auf GPS …");
+}
+function stopTracking(){
+  navigator.geolocation.clearWatch(watchId);watchId=null;clearInterval(tick);
+  try{wakeLock?.release()}catch(e){}wakeLock=null;
+  finishRun();
+  if(T&&T.pts.length>5){
+    const h=loadHist();
+    h.unshift({start:T.start,end:Date.now(),dist:T.dist,max:T.max,vert:T.vert,runs:T.runs,area:T.area,
+      track:T.pts.filter((_,i)=>i%3===0).map(p=>[+p.lat.toFixed(5),+p.lon.toFixed(5)])});
+    saveHist(h.slice(0,50));toast("Session gespeichert");
+  }else toast("Zu wenig Daten – nicht gespeichert");
+  $("#btnStart").textContent="Tracking starten";$("#btnStart").classList.remove("red");
+  $("#trackBadge").style.display="none";
+  renderHist();
+}
+$("#btnStart").onclick=()=>watchId==null?startTracking():stopTracking();
+
+function onPos(p){
+  const c=p.coords;
+  if(c.accuracy>50)return; // ungenaue Fixe ignorieren
+  const pt={lat:c.latitude,lon:c.longitude,alt:c.altitude,t:p.timestamp,acc:c.accuracy,spd:c.speed};
+  const prev=T.pts[T.pts.length-1];
+  if(prev){
+    const d=hav(prev.lat,prev.lon,pt.lat,pt.lon),dt=(pt.t-prev.t)/1000;
+    if(dt<=0)return;
+    let v=(pt.spd!=null&&pt.spd>=0)?pt.spd:d/dt;      // m/s
+    if(v*3.6>160)return;                              // GPS-Sprung
+    pt.v=v;
+    if(d>2)T.dist+=d;
+    // gleitende Geschwindigkeit (3 Punkte) für Max
+    const recent=T.pts.slice(-2).map(x=>x.v||0).concat(v);
+    const vs=recent.reduce((a,b)=>a+b,0)/recent.length*3.6;
+    if(vs>T.max&&c.accuracy<25)T.max=vs;
+  }else{
+    pt.v=0;
+    // erstes Fix: Skigebiet bestimmen + Pisten laden
+    const near=AREAS.map(a=>({a,d:hav(pt.lat,pt.lon,a[2],a[3])})).sort((x,y)=>x.d-y.d)[0];
+    if(near&&near.d<15000){T.area=near.a[0];fetchPistes(pt.lat,pt.lon,6000).then(els=>{loadedPistes=els.filter(e=>e.tags&&e.tags["piste:type"]==="downhill").map(e=>({t:e.tags,ll:e.geometry.map(g=>[g.lat,g.lon])}))}).catch(()=>{})}
+    map.setView([pt.lat,pt.lon],15);
+  }
+  T.pts.push(pt);
+  trackLine.addLatLng([pt.lat,pt.lon]);
+  if(!meMarker)meMarker=L.marker([pt.lat,pt.lon],{icon:L.divIcon({className:"me-ic",iconSize:[16,16]})}).addTo(map);else meMarker.setLatLng([pt.lat,pt.lon]);
+  detectRuns(pt);
+}
+// Abfahrtserkennung mit Höhen-Hysterese
+const HYS=25,MIN_DROP=60;
+function detectRuns(pt){
+  if(pt.alt==null)return;
+  // geglättete Höhe
+  const last=T.pts.slice(-5).filter(x=>x.alt!=null);
+  const alt=last.reduce((a,b)=>a+b.alt,0)/last.length;
+  if(T.altRef==null){T.altRef=alt;return}
+  if(T.dir>=0&&alt<T.altRef-HYS&&(pt.v||0)>2){        // Abfahrt beginnt
+    if(T.dir===0||!T.cur){T.cur={start:pt.t,top:T.altRef,bottom:alt,dist:0,max:0,pts:[]}}
+    T.dir=-1;
+  }else if(T.dir<0&&alt>T.altRef+HYS){                  // wieder hoch (Lift)
+    finishRun();T.dir=1;
+  }
+  if(T.dir<0){if(alt<T.altRef)T.altRef=alt}else{if(alt>T.altRef)T.altRef=alt}
+  if(T.cur){
+    const pv=T.cur.pts[T.cur.pts.length-1];
+    if(pv)T.cur.dist+=hav(pv.lat,pv.lon,pt.lat,pt.lon);
+    T.cur.pts.push(pt);T.cur.bottom=Math.min(T.cur.bottom,alt);T.cur.end=pt.t;
+    T.cur.max=Math.max(T.cur.max,(pt.v||0)*3.6);
+  }
+}
+function finishRun(){
+  if(!T||!T.cur)return;
+  const r=T.cur;T.cur=null;
+  const drop=r.top-r.bottom;
+  if(drop<MIN_DROP||r.pts.length<5)return;
+  T.vert+=drop;
+  T.runs.push({start:r.start,dur:(r.end-r.start)/1000,drop,dist:r.dist,max:Math.min(r.max,T.max||r.max),pistes:matchPistes(r.pts)});
+}
+// welche Pisten wurden befahren? (nächste Piste je Punkt, < 60 m)
+function matchPistes(pts){
+  if(!loadedPistes.length)return[];
+  const hits={};
+  pts.filter((_,i)=>i%3===0).forEach(p=>{
+    let best=null,bd=60;
+    for(const ps of loadedPistes){
+      for(let k=0;k<ps.ll.length;k+=1){const d=hav(p.lat,p.lon,ps.ll[k][0],ps.ll[k][1]);if(d<bd){bd=d;best=ps}}
+    }
+    if(best){const n=best.t["piste:name"]||best.t.name||(best.t["piste:ref"]?"Piste "+best.t["piste:ref"]:null);if(n)hits[n]=(hits[n]||0)+1}
+  });
+  return Object.entries(hits).sort((a,b)=>b[1]-a[1]).filter(([,c])=>c>=2).slice(0,3).map(([n])=>n);
+}
+function renderTrack(){
+  if(!T)return;
+  const last=T.pts[T.pts.length-1];
+  $("#tSpeed").textContent=last?Math.round((last.v||0)*3.6):0;
+  $("#tMax").textContent=Math.round(T.max);
+  $("#tDist").textContent=(T.dist/1000).toFixed(2);
+  $("#tTime").textContent=fmtT((Date.now()-T.start)/1000);
+  const curDrop=T.cur?T.cur.top-T.cur.bottom:0;
+  $("#tVert").textContent=Math.round(T.vert+(curDrop>=MIN_DROP?curDrop:0));
+  $("#tRuns").textContent=T.runs.length+(T.cur&&curDrop>=MIN_DROP?" (+1)":"");
+  $("#tAlt").textContent=last&&last.alt!=null?Math.round(last.alt):"–";
+  $("#tAcc").textContent=last?Math.round(last.acc):"–";
+  $("#trackBadge").textContent="● REC "+fmtT((Date.now()-T.start)/1000);
+  $("#runList").innerHTML=T.runs.length?T.runs.slice().reverse().map(runHtml).join(""):"Noch keine Abfahrten.";
+}
+function runHtml(r,i){
+  return `<div class="card"><div class="row" style="justify-content:space-between"><b>${r.pistes&&r.pistes.length?esc(r.pistes.join(" → ")):"Abfahrt"}</b><span class="mut">${new Date(r.start).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}</span></div>
+   <div class="mut">↓ ${Math.round(r.drop)} Hm · ${(r.dist/1000).toFixed(1)} km · ${fmtT(r.dur)} · max ${Math.round(r.max)} km/h</div></div>`;
+}
+
+/* ================= VERLAUF ================= */
+function loadHist(){try{return JSON.parse(localStorage.getItem("ski_hist")||"[]")}catch(e){return[]}}
+function saveHist(h){try{localStorage.setItem("ski_hist",JSON.stringify(h))}catch(e){toast("Speicher voll")}}
+let histLine=null;
+function renderHist(){
+  const h=loadHist();
+  if(!h.length){$("#histList").innerHTML="Noch keine gespeicherten Sessions.";return}
+  const tot=h.reduce((a,s)=>({d:a.d+s.dist,v:a.v+s.vert,r:a.r+s.runs.length,m:Math.max(a.m,s.max)}),{d:0,v:0,r:0,m:0});
+  $("#histList").innerHTML=`<div class="grid" style="margin-bottom:12px">
+     <div class="stat"><b>${h.length}</b><span>Skitage</span></div><div class="stat"><b>${(tot.d/1000).toFixed(0)}</b><span>km total</span></div>
+     <div class="stat"><b>${Math.round(tot.v).toLocaleString("de-CH")}</b><span>Hm Abfahrt total</span></div><div class="stat"><b>${Math.round(tot.m)}</b><span>km/h Rekord</span></div></div>`+
+   h.map((s,i)=>`<div class="card" data-h="${i}"><div class="row" style="justify-content:space-between"><b>${new Date(s.start).toLocaleDateString("de-CH",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}</b><span class="mut">${esc(s.area||"")}</span></div>
+     <div class="mut">${(s.dist/1000).toFixed(1)} km · ↓ ${Math.round(s.vert)} Hm · ${s.runs.length} Abfahrten · max ${Math.round(s.max)} km/h · ${fmtT((s.end-s.start)/1000)}</div>
+     <div class="row" style="margin-top:8px"><button class="btn sm ghost" data-show="${i}">Auf Karte</button><button class="btn sm ghost" data-del="${i}">Löschen</button></div></div>`).join("");
+  document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{
+    const s=h[+b.dataset.show];if(histLine)map.removeLayer(histLine);
+    histLine=L.polyline(s.track,{color:"#ff2fd2",weight:4}).addTo(map);show("map");map.fitBounds(histLine.getBounds(),{padding:[30,30]});
+    openSheet(`<h2 style="margin-top:4px">Session ${new Date(s.start).toLocaleDateString("de-CH")}</h2>`+(s.runs.length?s.runs.map(runHtml).join(""):'<p class="mut">Keine Abfahrten erkannt.</p>'));
+  });
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const x=loadHist();x.splice(+b.dataset.del,1);saveHist(x);renderHist()});
+}
+
+/* ================= NAVIGATION ================= */
+function show(v){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id===v));
+  if(v==="map")setTimeout(()=>map.invalidateSize(),50);else closeSheet();
+  if(v==="vHist")renderHist();
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+// Android-Zurücktaste (aus der App aufgerufen)
+window.onAndroidBack=function(){
+  if($("#sheet").classList.contains("open")){closeSheet();return true}
+  if(!document.querySelector("nav button.on")||document.querySelector("nav button.on").dataset.v!=="map"){show("map");return true}
+  return false;
+};
+renderHist();
+</script>
+</body>
+</html>
