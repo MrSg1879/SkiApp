@@ -695,6 +695,14 @@ jobs:
               android:inset="16.667%"/>
           EOF
           fi
+      - name: Kartenbibliothek (Leaflet) in die App packen
+        run: |
+          cd "$RUNNER_TEMP"
+          npm pack leaflet@1.9.4 --silent
+          tar xzf leaflet-1.9.4.tgz
+          cp package/dist/leaflet.js package/dist/leaflet.css "$GITHUB_WORKSPACE/android/app/src/main/assets/"
+          cp -r package/dist/images "$GITHUB_WORKSPACE/android/app/src/main/assets/images"
+          test -s "$GITHUB_WORKSPACE/android/app/src/main/assets/leaflet.js"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
