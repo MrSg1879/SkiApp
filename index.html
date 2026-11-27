@@ -22,7 +22,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1
 #map{position:absolute;top:0;left:0;right:0;bottom:calc(64px + var(--sb))}
 .view{position:absolute;top:0;left:0;right:0;bottom:calc(64px + var(--sb));overflow-y:auto;padding:calc(16px + var(--st)) 16px 24px;display:none;background:var(--bg)}
 .view.on{display:block}
-nav{position:absolute;left:0;right:0;bottom:0;height:calc(64px + var(--sb));display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav{z-index:1100;position:absolute;left:0;right:0;bottom:0;height:calc(64px + var(--sb));display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;border:0;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 nav button.on{color:var(--acc)}
 nav svg{width:22px;height:22px}
@@ -42,9 +42,10 @@ h2{font-size:17px;margin:18px 0 8px}
 .wide{width:100%}
 .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:var(--panel2)}
 /* sheet */
-#sheet{max-width:640px;margin:0 auto;position:absolute;left:0;right:0;bottom:calc(64px + var(--sb));max-height:62%;background:var(--panel);border-top-left-radius:18px;border-top-right-radius:18px;border-top:1px solid var(--line);transform:translateY(110%);transition:transform .25s ease;z-index:1000;display:flex;flex-direction:column}
-#sheet.open{transform:none}
-#sheet .grab{width:42px;height:5px;background:var(--line);border-radius:3px;margin:8px auto 4px}
+#sheet{max-width:640px;margin:0 auto;position:absolute;left:0;right:0;bottom:calc(64px + var(--sb));max-height:62%;background:var(--panel);border-top-left-radius:18px;border-top-right-radius:18px;border-top:1px solid var(--line);transform:translateY(calc(100% + 140px));visibility:hidden;transition:transform .25s ease,visibility 0s .25s;z-index:1000;display:flex;flex-direction:column;box-shadow:0 -6px 24px #0008}
+#sheet.open{transform:none;visibility:visible;transition:transform .25s ease}
+#sheet .grab{width:100%;height:26px;flex:none;display:flex;justify-content:center;align-items:center}
+#sheet .grab::before{content:"";width:46px;height:5px;background:#3a4a70;border-radius:3px}
 #sheetBody{overflow-y:auto;padding:4px 16px 16px}
 #sheet .close{position:absolute;right:10px;top:8px;background:var(--panel2);border:0;color:var(--txt);width:32px;height:32px;border-radius:50%;font-size:18px}
 .wx{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
@@ -72,11 +73,19 @@ h2{font-size:17px;margin:18px 0 8px}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--txt)}
 .leaflet-popup-content{margin:10px 12px;font-size:13px}
 .area-ic{background:var(--acc);border:2px solid #fff;border-radius:50%;box-shadow:0 1px 6px #0009}
-.fr-ic{background:#ff7a1a;border:2px solid #fff;border-radius:4px;transform:rotate(45deg);box-shadow:0 1px 6px #0009}
-.lift-lbl{background:#111d;color:#ffd400;font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;white-space:nowrap;border:1px solid #ffd40066;transform:translate(-50%,-140%)}
+.fr-ic{background:#ff7a1a;border:2px solid #fff;border-radius:4px;box-shadow:0 1px 6px #0009}
+.lift-lbl span{position:absolute;left:0;top:0;transform:translate(-50%,-150%);background:#111e;color:#ffd400;font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;white-space:nowrap;border:1px solid #ffd40066}
+.tap{cursor:pointer}.tap:active{background:var(--panel2)}
+ol.route{margin:8px 0 10px;padding-left:22px}ol.route li{margin:4px 0}
 .me-ic{background:#3ddc97;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px #3ddc9744}
 .warnbox{border-left:4px solid var(--warn);background:#2a2214;padding:10px 12px;border-radius:8px;font-size:13px;margin:10px 0}
 a{color:var(--acc)}
+#drawBar{position:absolute;left:12px;right:70px;top:calc(12px + var(--st));z-index:960;background:var(--panel);border:1px solid #00c8ff;border-radius:12px;padding:8px 10px;display:none;align-items:center;gap:6px;flex-wrap:wrap}
+#drawBar span{flex:1;min-width:140px;font-size:13px}
+#drawBar .btn:disabled{opacity:.4}
+.own-ic{background:#00c8ff;color:#04111f;border:2px solid #fff;border-radius:50%;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 6px #0009}
+.fl{display:block;margin-top:10px;font-size:13px;color:var(--mut)}
+.fl input,.fl select,.fl textarea{display:block;width:100%;margin-top:4px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:16px system-ui,sans-serif}
 </style>
 </head>
 <body>
@@ -85,6 +94,8 @@ a{color:var(--acc)}
 <div id="search"><input id="q" placeholder="Skigebiet suchen …" autocomplete="off"><div id="results"></div></div>
 <button class="fab" id="btnLayers" style="top:calc(12px + var(--st))" title="Ebenen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></button>
 <button class="fab" id="btnLocate" style="top:calc(66px + var(--st))" title="Mein Standort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+<button class="fab" id="btnDraw" style="top:calc(120px + var(--st))" title="Eigene Route einzeichnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+<div id="drawBar"><span id="drawTxt"></span><button class="btn sm ghost" id="drawUndo">↶</button><button class="btn sm ghost" id="drawCancel">Abbrechen</button><button class="btn sm" id="drawDone">Fertig</button></div>
 <div id="trackBadge">● REC</div>
 <div id="layersPanel">
   <div class="h">Grundkarte</div>
@@ -102,6 +113,7 @@ a{color:var(--acc)}
   <label><input type="checkbox" id="lyWild"> Wildruhezonen</label>
   <label><input type="checkbox" id="lyAval"> Lawinengefahr (SLF)</label>
   <label><input type="checkbox" id="lyFree" checked> Freeride-Spots</label>
+  <label><input type="checkbox" id="lyOwn" checked> Eigene Routen ★</label>
 </div>
 
 <div id="sheet"><div class="grab"></div><button class="close" id="sheetClose">×</button><div id="sheetBody"></div></div>
@@ -122,7 +134,7 @@ a{color:var(--acc)}
   <div style="margin:14px 0" class="row">
     <button class="btn wide" id="btnStart">Tracking starten</button>
   </div>
-  <p class="mut">Tipp: Display bleibt während dem Tracking an. Handy in die Innentasche, nicht in den Rucksack – sonst leidet das GPS.</p>
+  <p class="mut" id="trackHint">Tipp: Handy in die Innentasche, nicht in den Rucksack – sonst leidet das GPS.</p>
   <h2>Abfahrten dieser Session</h2>
   <div id="runList" class="mut">Noch keine Abfahrten.</div>
 </section>
@@ -133,9 +145,12 @@ a{color:var(--acc)}
   <div class="warnbox"><b>Achtung:</b> Abseits der Pisten gibt es keine Sicherung. Nur mit LVS, Schaufel, Sonde, Ausbildung – und nach Check des aktuellen <a href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/" target="_blank">SLF-Lawinenbulletins</a>. Zeiten/Infos sind Richtwerte.</div>
   <div class="card">
     <b>Skitourenrouten</b>
-    <p class="mut" style="margin:6px 0 10px">Alle offiziellen SAC-Skitouren der Schweiz als Kartenebene. Auf eine Route tippen zeigt Infos (Name, Start, Ziel, Schwierigkeit).</p>
+    <p class="mut" style="margin:6px 0 10px">Alle offiziellen SAC-Skitouren der Schweiz als Kartenebene. Auf eine Route tippen zeigt Infos (Name, Start, Ziel, Schwierigkeit). Orange gestrichelt = Freeride/Backcountry aus OpenStreetMap.</p>
     <button class="btn sm" id="btnShowTours">Auf Karte zeigen</button>
   </div>
+  <h2>Meine Routen</h2>
+  <button class="btn sm" id="btnNewOwn" style="margin-bottom:10px">+ Eigene Route eintragen</button>
+  <div id="ownList"></div>
   <h2>Freeride-Klassiker</h2>
   <div id="frList"></div>
 </section>
@@ -262,10 +277,10 @@ const WMO={0:"☀️",1:"🌤️",2:"⛅",3:"☁️",45:"🌫️",48:"🌫️",5
 const DAYS=["So","Mo","Di","Mi","Do","Fr","Sa"];
 
 /* ================= KARTE ================= */
-const map=L.map("map",{zoomControl:false,attributionControl:true}).setView([46.75,8.3],8);
+const map=L.map("map",{zoomControl:false,attributionControl:true,preferCanvas:true}).setView([46.75,8.3],8);
 const swiss=(layer,ext,o={})=>L.tileLayer(`https://wmts.geo.admin.ch/1.0.0/${layer}/default/current/3857/{z}/{x}/{y}.${ext}`,{maxZoom:19,maxNativeZoom:18,attribution:"© swisstopo",...o});
 const BASES={
-  street:L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{subdomains:"abcd",maxZoom:20,attribution:"© OpenStreetMap, © CARTO"}),
+  street:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, HERE, Garmin, OSM"}),
   esri:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, HERE, Garmin, OSM"}),
   topo:swiss("ch.swisstopo.pixelkarte-farbe","jpeg"),
   winter:swiss("ch.swisstopo.pixelkarte-farbe-winter","jpeg"),
@@ -311,14 +326,14 @@ const areaLayer=L.layerGroup().addTo(map);
 AREAS.forEach((a,i)=>{
   const m=L.marker([a[2],a[3]],{icon:L.divIcon({className:"area-ic",iconSize:[16,16]}),title:a[0]}).addTo(areaLayer);
   m.bindTooltip(a[0],{direction:"top",offset:[0,-8]});
-  m.on("click",e=>{L.DomEvent.stopPropagation(e);openArea(i)});
+  m.on("click",e=>{L.DomEvent.stopPropagation(e);if(drawMode){addDrawPt(e.latlng);return}openArea(i)});
 });
 
 // Freeride-Marker
 const frLayer=L.layerGroup().addTo(map);
 FREERIDES.forEach((f,i)=>{
   L.marker([f.lat,f.lon],{icon:L.divIcon({className:"fr-ic",iconSize:[13,13]})}).addTo(frLayer)
-   .on("click",e=>{L.DomEvent.stopPropagation(e);openFreeride(i)});
+   .on("click",e=>{L.DomEvent.stopPropagation(e);if(drawMode){addDrawPt(e.latlng);return}openFreeride(i)});
 });
 $("#lyFree").onchange=e=>e.target.checked?frLayer.addTo(map):map.removeLayer(frLayer);
 
@@ -333,33 +348,61 @@ $("#q").oninput=()=>{
 };
 
 /* ---------- Bottom-Sheet ---------- */
-function openSheet(html){$("#sheetBody").innerHTML=html;$("#sheet").classList.add("open")}
-function closeSheet(){$("#sheet").classList.remove("open")}
-$("#sheetClose").onclick=closeSheet;
+function openSheet(html){$("#sheetBody").innerHTML=html;$("#sheetBody").scrollTop=0;$("#sheet").classList.add("open")}
+function closeSheet(keepHL){$("#sheet").classList.remove("open");if(!keepHL)hlLayer.clearLayers()}
+// Nach unten wischen zum Schliessen
+(function(){
+  const sh=$("#sheet"),body=$("#sheetBody");let y0=null,dy=0;
+  sh.addEventListener("touchstart",e=>{if(body.scrollTop>2&&!e.target.closest(".grab"))return;y0=e.touches[0].clientY;dy=0},{passive:true});
+  sh.addEventListener("touchmove",e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;
+    if(dy>0){sh.style.transition="none";sh.style.transform=`translateY(${dy}px)`}else{y0=null;sh.style.transition="";sh.style.transform=""}},{passive:true});
+  sh.addEventListener("touchend",()=>{if(y0==null)return;sh.style.transition="";sh.style.transform="";if(dy>70)closeSheet();y0=null});
+})();
+$("#sheetClose").onclick=()=>closeSheet();
 
 /* ================= SKIGEBIET-DETAIL ================= */
-const osmLayer=L.layerGroup().addTo(map);   // Lifte & Pisten (Vektor, aus OSM)
+const RND=L.canvas({padding:0.4,tolerance:12});   // schnelles Zeichnen + grosse Tipp-Toleranz
+const osmLayer=L.layerGroup().addTo(map);   // Lifte & Pisten (aus OpenStreetMap)
 const liftLabels=L.layerGroup();             // Liftnamen ab Zoom 14
-const drawnIds=new Set();
+const hlLayer=L.layerGroup().addTo(map);     // Hervorhebung / Route
+const OSM=new Map();                         // id -> {id,kind,tags,ll,len}
+const drawnIds=new Set(),labelSeen=[];
+let suppressAuto=false,lastFix=null;
+function wlen(ll){let s=0;for(let i=1;i<ll.length;i++)s+=hav(ll[i-1][0],ll[i-1][1],ll[i][0],ll[i][1]);return s}
+function wname(w){const t=w.tags;return t.name||t["piste:name"]||(t["piste:ref"]?"Piste "+t["piste:ref"]:null)}
+const fmtMin=s=>s<60?"< 1 min":Math.round(s/60)+" min";
+const LSPEED=k=>({cable_car:8,funicular:8,gondola:5,mixed_lift:5,chair_lift:4,drag_lift:3,"t-bar":3,"j-bar":3,platter:3,rope_tow:2,magic_carpet:1}[k]||4);
+function isDupLift(w){
+  const a=w.ll;
+  for(const o of OSM.values()){
+    if(o.kind!=="lift")continue;const b=o.ll;
+    if(hav(a[0][0],a[0][1],b[0][0],b[0][1])<40&&hav(a[a.length-1][0],a[a.length-1][1],b[b.length-1][0],b[b.length-1][1])<40)return true;
+  }
+  return false;
+}
 function drawOSM(els){
   els.forEach(e=>{
-    if(drawnIds.has(e.id)||!e.geometry)return;drawnIds.add(e.id);
-    const ll=e.geometry.map(g=>[g.lat,g.lon]),t=e.tags||{};
-    if(t.aerialway){
-      const pop=`<b>${esc(t.name||"Lift")}</b><br>${LIFT[t.aerialway]||t.aerialway}${t["aerialway:capacity"]?"<br>"+t["aerialway:capacity"]+" P/h":""}${t["aerialway:occupancy"]?"<br>"+t["aerialway:occupancy"]+" Pers./Kabine":""}`;
-      L.polyline(ll,{color:"#111",weight:6,opacity:.95}).addTo(osmLayer).bindPopup(pop);
-      L.polyline(ll,{color:"#ffd400",weight:3,dashArray:"8 6",interactive:false}).addTo(osmLayer);
-      [ll[0],ll[ll.length-1]].forEach(p=>L.circleMarker(p,{radius:4,color:"#111",weight:2,fillColor:"#ffd400",fillOpacity:1}).addTo(osmLayer).bindPopup(pop));
-      if(t.name){const mid=ll[Math.floor(ll.length/2)];
-        L.marker(mid,{icon:L.divIcon({className:"lift-lbl",html:"🚡 "+esc(t.name),iconSize:null}),interactive:false}).addTo(liftLabels)}
+    if(drawnIds.has(e.id)||!e.geometry||e.geometry.length<2)return;drawnIds.add(e.id);
+    const t=e.tags||{},ll=e.geometry.map(g=>[g.lat,g.lon]);
+    const kind=t.aerialway?"lift":t["piste:type"]==="skitour"?"tour":t["piste:type"]==="backcountry"?"free":"piste";
+    const w={id:e.id,kind,tags:t,ll,len:wlen(ll)};
+    if(kind==="lift"&&isDupLift(w))return;     // doppelt erfasste Lifte überspringen
+    OSM.set(e.id,w);
+    const tap=ev=>{L.DomEvent.stopPropagation(ev);if(drawMode){addDrawPt(ev.latlng);return}kind==="lift"?openLift(w):openPiste(w)};
+    if(kind==="lift"){
+      L.polyline(ll,{renderer:RND,color:"#111",weight:5,opacity:.95}).addTo(osmLayer).on("click",tap);
+      L.polyline(ll,{renderer:RND,color:"#ffd400",weight:2,dashArray:"7 6",interactive:false}).addTo(osmLayer);
+      L.circleMarker(ll[0],{renderer:RND,radius:5,color:"#111",weight:2,fillColor:"#ffd400",fillOpacity:1}).addTo(osmLayer).on("click",tap);
+      L.circleMarker(ll[ll.length-1],{renderer:RND,radius:4,color:"#111",weight:2,fillColor:"#fff",fillOpacity:1}).addTo(osmLayer).on("click",tap);
+      const n=wname(w);
+      if(n){const mid=ll[Math.floor(ll.length/2)];
+        if(!labelSeen.some(s=>s.n===n&&hav(s.p[0],s.p[1],mid[0],mid[1])<1500)){labelSeen.push({n,p:mid});
+          L.marker(mid,{icon:L.divIcon({className:"lift-lbl",html:"<span>"+esc(n)+"</span>",iconSize:[0,0]}),interactive:false}).addTo(liftLabels)}}
     }else{
-      const isTour=t["piste:type"]==="skitour";
       const dif=DIFF[t["piste:difficulty"]]||["#888","?"];
-      const free=/expert|freeride|extreme/.test(t["piste:difficulty"]||"")||t["piste:grooming"]==="backcountry";
-      L.polyline(ll,{color:"#fff",weight:isTour?0:7,opacity:.7,interactive:false}).addTo(osmLayer);
-      L.polyline(ll,{color:isTour?"#b04dff":dif[0],weight:isTour?2.5:4,opacity:.95,dashArray:(isTour||free)?"5 6":null})
-       .addTo(osmLayer)
-       .bindPopup(`<b>${esc(t["piste:name"]||t.name||(t["piste:ref"]?"Piste "+t["piste:ref"]:"Piste"))}</b><br>${isTour?"Skitourenroute":dif[1]}${t["piste:grooming"]==="backcountry"?" · ungepistet":""}`);
+      const free=kind==="free"||/expert|freeride|extreme/.test(t["piste:difficulty"]||"")||t["piste:grooming"]==="backcountry";
+      L.polyline(ll,{renderer:RND,color:kind==="tour"?"#b04dff":kind==="free"?"#ff8c00":dif[0],weight:kind==="tour"?2.5:4,opacity:.9,dashArray:(kind==="tour"||free)?"6 6":null})
+       .addTo(osmLayer).on("click",tap);
     }
   });
 }
@@ -369,22 +412,162 @@ function autoOSM(){
   clearTimeout(osmTimer);
   const z=map.getZoom();
   if(z>=14)liftLabels.addTo(map);else map.removeLayer(liftLabels);
-  if(z<12||!$("#lyPistes").checked)return;
+  if(z<12||!$("#lyPistes").checked||suppressAuto)return;
   osmTimer=setTimeout(async()=>{
     const b=map.getBounds();
-    if(doneBoxes.some(d=>d.contains(b))||osmBusy)return;
+    if(doneBoxes.some(d=>d.contains(b))||osmBusy||suppressAuto)return;
     const pb=b.pad(0.3);osmBusy=true;
     const bb=`${pb.getSouth()},${pb.getWest()},${pb.getNorth()},${pb.getEast()}`;
-    const q=`[out:json][timeout:25];(way["aerialway"]["aerialway"!~"zip_line|goods|pylon|station"](${bb});way["piste:type"~"downhill|skitour"](${bb}););out tags geom;`;
-    try{const j=await overpass(q);drawOSM(j.elements);doneBoxes.push(pb);
-        const n=j.elements.filter(e=>e.tags&&e.tags.aerialway).length;if(n)toast(n+" Liftabschnitte geladen",1500)}
+    const q=`[out:json][timeout:25];(way["aerialway"]["aerialway"!~"zip_line|goods|pylon|station"](${bb});way["piste:type"~"downhill|skitour|backcountry"](${bb}););out tags geom;`;
+    try{const j=await overpass(q);drawOSM(j.elements);doneBoxes.push(pb)}
     catch(e){toast("Lifte konnten nicht geladen werden (Overpass)")}
     finally{osmBusy=false}
   },500);
 }
 map.on("moveend zoomend",autoOSM);
+
+/* ---------- Höhen (Open-Meteo Elevation) ---------- */
+const elevCache=new Map();
+async function getElev(pts){
+  const k=p=>p[0].toFixed(4)+","+p[1].toFixed(4);
+  const miss=[...new Set(pts.map(k).filter(x=>!elevCache.has(x)))];
+  for(let i=0;i<miss.length;i+=100){
+    const ch=miss.slice(i,i+100);
+    const j=await getJSON(`https://api.open-meteo.com/v1/elevation?latitude=${ch.map(x=>x.split(",")[0]).join(",")}&longitude=${ch.map(x=>x.split(",")[1]).join(",")}`,{},15000);
+    ch.forEach((x,ix)=>elevCache.set(x,j.elevation?.[ix]??null));
+  }
+  return pts.map(p=>elevCache.get(k(p))??null);
+}
+async function ensureAround(lat,lon){
+  try{drawOSM(await fetchPistes(Math.round(lat*50)/50,Math.round(lon*50)/50,7000))}catch(e){}
+}
+
+/* ---------- Routing: Lifte hoch, Pisten runter ---------- */
+function buildGraph(center){
+  const ways=[...OSM.values()].filter(w=>w.kind!=="tour"&&hav(center[0],center[1],w.ll[0][0],w.ll[0][1])<12000);
+  const nodes=[],adj=[],start={};
+  ways.forEach(w=>{start[w.id]=nodes.length;w.ll.forEach((p,i)=>{nodes.push({lat:p[0],lon:p[1],w,i});adj.push([])})});
+  const add=(a,b,c,k)=>adj[a].push([b,c,k]);
+  ways.forEach(w=>{const s=start[w.id],n=w.ll.length;
+    if(w.kind==="lift")add(s,s+n-1,w.len/LSPEED(w.tags.aerialway)+120,"lift");   // +2 min Wartezeit
+    else for(let i=0;i<n-1;i++)add(s+i,s+i+1,hav(w.ll[i][0],w.ll[i][1],w.ll[i+1][0],w.ll[i+1][1])/7,"piste");
+  });
+  const cell=0.0008,grid=new Map(),gk=(a,b)=>a+","+b;
+  const liftMid=nd=>nd.w.kind==="lift"&&nd.i!==0&&nd.i!==nd.w.ll.length-1;
+  nodes.forEach((nd,i)=>{if(liftMid(nd))return;const key=gk(Math.floor(nd.lat/cell),Math.floor(nd.lon/cell));if(!grid.has(key))grid.set(key,[]);grid.get(key).push(i)});
+  nodes.forEach((nd,i)=>{
+    if(liftMid(nd))return;
+    const isEnd=nd.i===0||nd.i===nd.w.ll.length-1,R=isEnd?60:25;
+    const gy=Math.floor(nd.lat/cell),gx=Math.floor(nd.lon/cell);
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const arr=grid.get(gk(gy+dy,gx+dx));if(!arr)continue;
+      for(const j of arr){if(j<=i)continue;const o=nodes[j];if(o.w===nd.w)continue;
+        const oEnd=o.i===0||o.i===o.w.ll.length-1;
+        const d=hav(nd.lat,nd.lon,o.lat,o.lon);
+        if(d<=(isEnd||oEnd?60:25)){const c=20+d/1.2;add(i,j,c,"walk");add(j,i,c,"walk")}}
+    }
+  });
+  const nearest=(p,max)=>{let b=null,bd=max;nodes.forEach((nd,i)=>{if(liftMid(nd))return;const d=hav(p[0],p[1],nd.lat,nd.lon);if(d<bd){bd=d;b=i}});return b};
+  return{nodes,adj,ways,has:id=>id in start,nodeOf:(id,i)=>start[id]+i,nearest};
+}
+function dijkstra(G,srcs,tgt){
+  const N=G.nodes.length,dist=new Float64Array(N).fill(Infinity),prev=new Int32Array(N).fill(-1),pk=[];
+  const heap=[];const push=(d,n)=>{heap.push([d,n]);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return top};
+  srcs.forEach(s=>{if(s!=null){dist[s]=0;push(0,s)}});
+  while(heap.length){const[d,u]=pop();if(d>dist[u])continue;if(u===tgt)break;
+    for(const[v,c,k]of G.adj[u]){const nd=d+c;if(nd<dist[v]){dist[v]=nd;prev[v]=u;pk[v]=k;push(nd,v)}}}
+  if(dist[tgt]===Infinity)return null;
+  const path=[];for(let v=tgt;v!==-1;v=prev[v])path.unshift(v);
+  return{time:dist[tgt],path,kinds:path.map(v=>pk[v])};
+}
+const ROUTES=[];
+function routeHtml(label,r,G){
+  if(!r)return `<div style="margin-top:8px"><b>${esc(label)}:</b> keine Verbindung gefunden (Daten unvollständig).</div>`;
+  const steps=[];
+  for(let k=1;k<r.path.length;k++){
+    const kind=r.kinds[k];if(kind==="walk")continue;
+    const w=G.nodes[r.path[k]].w,last=steps[steps.length-1];
+    if(last&&last.w===w)continue;
+    const nm=wname(w);
+    if(kind==="piste"&&last&&last.kind==="piste"&&nm&&wname(last.w)===nm)continue;
+    steps.push({kind,w});
+  }
+  const id=ROUTES.push({r,G})-1;
+  if(!steps.length)return `<div style="margin-top:8px"><b>${esc(label)}:</b> du bist schon da 👍</div>`;
+  const li=steps.map(s=>{const t=s.w.tags;
+    if(s.kind==="lift")return `<li>🚡 <b>${esc(wname(s.w)||"Lift")}</b> <span class="mut">${LIFT[t.aerialway]||""} hoch</span></li>`;
+    const d=DIFF[t["piste:difficulty"]];
+    return `<li>⛷️ <b>${esc(wname(s.w)||"Piste")}</b> <span class="mut">${d?d[1]:""} runter</span></li>`}).join("");
+  return `<div style="margin-top:10px"><div class="row" style="justify-content:space-between"><b>${esc(label)}</b><span class="pill">⏱ ca. ${fmtMin(r.time)}</span></div>
+    <ol class="route">${li}</ol><button class="btn sm ghost" data-route="${id}">Route auf Karte zeigen</button></div>`;
+}
+async function routeTo(target,targetWay){
+  const box=()=>$("#routeBox");
+  try{
+    await ensureAround(target[0],target[1]);
+    const G=buildGraph(target);
+    const tgt=targetWay&&G.has(targetWay.id)?G.nodeOf(targetWay.id,0):G.nearest(target,400);
+    if(tgt==null){const b=box();if(b)b.textContent="Kein Lift und keine Piste in der Nähe des Starts – Zugang siehe Beschreibung.";return}
+    let html="";
+    if(lastFix&&hav(lastFix[0],lastFix[1],target[0],target[1])<10000){
+      const s=G.nearest(lastFix,300);
+      if(s!=null)html+=routeHtml("Von deinem Standort",dijkstra(G,[s],tgt),G);
+    }
+    const lifts=G.ways.filter(w=>w.kind==="lift");
+    if(lifts.length){
+      const el=await getElev(lifts.map(w=>w.ll[0])).catch(()=>lifts.map(()=>null));
+      const ok=el.filter(x=>x!=null),min=ok.length?Math.min(...ok):null;
+      const base=lifts.filter((w,i)=>min==null||(el[i]!=null&&el[i]<=min+150));
+      if(targetWay&&base.some(w=>w.id===targetWay.id))html+=`<div style="margin-top:8px">🏁 Das ist eine Talstation – direkt vom Tal erreichbar.</div>`;
+      else html+=routeHtml("Von der Talstation",dijkstra(G,base.map(w=>G.nodeOf(w.id,0)),tgt),G);
+    }
+    const b=box();if(!b)return;
+    b.innerHTML=html||"Keine Lift- und Pistendaten in der Nähe.";
+    b.querySelectorAll("[data-route]").forEach(btn=>btn.onclick=()=>{
+      const{r,G}=ROUTES[+btn.dataset.route];hlLayer.clearLayers();
+      const ll=r.path.map(v=>[G.nodes[v].lat,G.nodes[v].lon]);
+      L.polyline(ll,{color:"#ff2fd2",weight:7,opacity:.8}).addTo(hlLayer);
+      L.circleMarker(ll[0],{radius:7,color:"#fff",fillColor:"#3ddc97",fillOpacity:1}).addTo(hlLayer);
+      L.circleMarker(ll[ll.length-1],{radius:7,color:"#fff",fillColor:"#ff2fd2",fillOpacity:1}).addTo(hlLayer);
+      closeSheet(true);map.fitBounds(L.latLngBounds(ll),{padding:[40,40]});
+    });
+  }catch(e){const b=box();if(b)b.textContent="Route konnte nicht berechnet werden."}
+}
+
+/* ---------- Info-Fenster Lift / Piste ---------- */
+function highlight(w){hlLayer.clearLayers();L.polyline(w.ll,{color:"#ff2fd2",weight:9,opacity:.45,interactive:false}).addTo(hlLayer)}
+function openLift(w){
+  const t=w.tags;highlight(w);
+  openSheet(`<h2 style="margin-top:4px">🚡 ${esc(wname(w)||"Lift")}</h2><div class="mut">${LIFT[t.aerialway]||esc(t.aerialway)}</div>
+   <div class="grid" style="margin-top:10px">
+    <div class="stat"><b>${(w.len/1000).toFixed(2)}</b><span>km Länge</span></div>
+    <div class="stat"><b>${fmtMin(w.len/LSPEED(t.aerialway))}</b><span>Fahrzeit ca.</span></div>
+    <div class="stat"><b id="eA">…</b><span>m Talstation</span></div>
+    <div class="stat"><b id="eB">…</b><span>m Bergstation</span></div></div>
+   ${t["aerialway:capacity"]||t["aerialway:occupancy"]?`<div class="mut" style="margin-top:8px">${t["aerialway:capacity"]?esc(t["aerialway:capacity"])+" Pers./h":""}${t["aerialway:occupancy"]?" · "+esc(t["aerialway:occupancy"])+" Pers. pro Sessel/Kabine":""}</div>`:""}
+   <div class="card" style="margin-top:10px"><b>So kommst du zur Talstation</b><div id="routeBox" class="mut" style="margin-top:6px">Berechne Route …</div></div>`);
+  getElev([w.ll[0],w.ll[w.ll.length-1]]).then(([a,b])=>{if($("#eA"))$("#eA").textContent=a!=null?Math.round(a):"–";if($("#eB"))$("#eB").textContent=b!=null?Math.round(b):"–"}).catch(()=>{});
+  routeTo(w.ll[0],w);
+}
+function openPiste(w){
+  const t=w.tags,d=DIFF[t["piste:difficulty"]]||["#888","unbekannt"];highlight(w);
+  const tour=w.kind==="tour",free=w.kind==="free";
+  openSheet(`<h2 style="margin-top:4px">${tour?"🥾":free?"🏔️":"⛷️"} ${esc(wname(w)||(tour?"Skitourenroute":free?"Freeride-Route":"Piste"))}</h2>
+   <div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill"><span class="dot" style="background:${tour?"#b04dff":free?"#ff8c00":d[0]};border:1px solid #fff4"></span>${tour?"Skitour":free?"Freeride / Backcountry":d[1]}</span>
+   ${t["piste:grooming"]==="backcountry"?'<span class="pill">ungepistet</span>':""}${t["piste:grooming"]==="mogul"?'<span class="pill">Buckelpiste</span>':""}</div>
+   <div class="grid" style="margin-top:10px">
+    <div class="stat"><b>${(w.len/1000).toFixed(2)}</b><span>km Länge</span></div>
+    <div class="stat"><b id="eD">…</b><span>Höhenmeter</span></div>
+    <div class="stat"><b id="eA">…</b><span>m Start</span></div>
+    <div class="stat"><b>${fmtMin(w.len/7)}</b><span>Abfahrt ca.</span></div></div>
+   ${tour||free?'<div class="warnbox">Nicht gesichert und nicht kontrolliert. Lawinenbulletin prüfen, LVS/Schaufel/Sonde mitnehmen!</div><div id="avBox" class="card"><span class="mut">Lawinengefahr wird geladen …</span></div>':""}
+   <div class="card" style="margin-top:10px"><b>So kommst du zum Start der Piste</b><div id="routeBox" class="mut" style="margin-top:6px">Berechne Route …</div></div>`);
+  getElev([w.ll[0],w.ll[w.ll.length-1]]).then(([a,b])=>{if($("#eA"))$("#eA").textContent=a!=null?Math.round(a):"–";if($("#eD"))$("#eD").textContent=a!=null&&b!=null?Math.round(Math.abs(a-b)):"–"}).catch(()=>{});
+  if(tour||free)loadAvalanche(w.ll[0][0],w.ll[0][1]).then(h=>{const x=$("#avBox");if(x)x.innerHTML=h});
+  routeTo(w.ll[0],w);
+}
 let pisteCache={};     // key -> {ways:[]}
-let loadedPistes=[];   // für Abfahrts-Erkennung beim Tracking
 const DIFF={novice:["#2ecc40","Anfänger"],easy:["#1e90ff","Blau"],intermediate:["#ff3b30","Rot"],advanced:["#111","Schwarz"],expert:["#ff8c00","Experte"],freeride:["#ff8c00","Freeride"],extreme:["#ff8c00","Extrem"]};
 
 async function openArea(i){
@@ -476,32 +659,35 @@ async function overpass(q){
 async function fetchPistes(lat,lon,r){
   const key=lat.toFixed(3)+","+lon.toFixed(3)+","+r;
   if(pisteCache[key])return pisteCache[key];
-  const q=`[out:json][timeout:25];(way["aerialway"]["aerialway"!~"zip_line|goods|pylon|station"](around:${r},${lat},${lon});way["piste:type"~"downhill|skitour"](around:${r},${lat},${lon}););out tags geom;`;
+  const q=`[out:json][timeout:25];(way["aerialway"]["aerialway"!~"zip_line|goods|pylon|station"](around:${r},${lat},${lon});way["piste:type"~"downhill|skitour|backcountry"](around:${r},${lat},${lon}););out tags geom;`;
   const j=await overpass(q);
   return pisteCache[key]=j.elements.filter(e=>e.geometry);
 }
 const LIFT={cable_car:"Luftseilbahn",gondola:"Gondelbahn",mixed_lift:"Kombibahn",chair_lift:"Sesselbahn",drag_lift:"Skilift","t-bar":"Bügellift","j-bar":"Ankerlift",platter:"Tellerlift",rope_tow:"Seillift",magic_carpet:"Förderband",funicular:"Standseilbahn"};
 async function loadPistes(a){
   const box=()=>$("#lpBox");
+  suppressAuto=true;
   try{
     const els=await fetchPistes(a[2],a[3],a[5]);
     drawOSM(els);
-    const lifts=[],pistes=[];
-    els.forEach(e=>{const t=e.tags||{};if(t.aerialway)lifts.push(t);else pistes.push({t,ll:e.geometry.map(g=>[g.lat,g.lon])})});
-    loadedPistes=pistes.filter(p=>p.t["piste:type"]==="downhill");
-    const pname=p=>p.t["piste:name"]||p.t.name||(p.t["piste:ref"]?"Nr. "+p.t["piste:ref"]:null);
-    const uniq=(arr,f)=>[...new Map(arr.map(x=>[f(x),x])).values()];
-    const pl=uniq(pistes.filter(p=>p.t["piste:type"]==="downhill"&&pname(p)),pname);
+    const ids=new Set(els.map(e=>e.id));
+    const ws=[...OSM.values()].filter(w=>ids.has(w.id));
+    const lifts=ws.filter(w=>w.kind==="lift"),pistes=ws.filter(w=>w.kind==="piste");
+    const uniq=arr=>[...new Map(arr.filter(w=>wname(w)).map(w=>[wname(w),w])).values()];
     const order=["novice","easy","intermediate","advanced","expert","freeride","extreme"];
-    pl.sort((x,y)=>order.indexOf(x.t["piste:difficulty"])-order.indexOf(y.t["piste:difficulty"]));
-    const ln=uniq(lifts.filter(l=>l.name),l=>l.name);
-    const cnt={};pistes.forEach(p=>{if(p.t["piste:type"]==="downhill"){const d=p.t["piste:difficulty"]||"?";cnt[d]=(cnt[d]||0)+1}});
-    box().innerHTML=`<div style="margin:2px 0 8px">${lifts.length} Lift-Abschnitte · ${loadedPistes.length} Pisten-Abschnitte · ${pistes.length-loadedPistes.length} Tourenrouten</div>
-      <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${Object.entries(cnt).map(([d,c])=>`<span class="pill"><span class="dot" style="background:${(DIFF[d]||["#888"])[0]};border:1px solid #fff4"></span>${(DIFF[d]||[0,"Unbekannt"])[1]} ${c}</span>`).join("")}</div>
-      <b style="color:var(--txt)">Lifte</b><div class="list">${ln.map(l=>`<div><span>${esc(l.name)}</span><span>${LIFT[l.aerialway]||l.aerialway}</span></div>`).join("")||'<div>Keine benannten Lifte</div>'}</div>
-      <b style="color:var(--txt);display:block;margin-top:10px">Pisten</b><div class="list">${pl.map(p=>`<div><span><span class="dot" style="background:${(DIFF[p.t["piste:difficulty"]]||["#888"])[0]};border:1px solid #fff4"></span>${esc(pname(p))}</span><span>${(DIFF[p.t["piste:difficulty"]]||[0,""])[1]}</span></div>`).join("")||'<div>Keine benannten Pisten</div>'}</div>
-      <div class="mut" style="margin-top:8px;font-size:11px">Daten: OpenStreetMap-Mitwirkende. Lifte = schwarz/gelb, Pisten nach Farbe.</div>`;
-  }catch(e){const b=box();if(b)b.innerHTML="Pistendaten nicht erreichbar ("+esc(e.message||"Timeout")+"). Die OpenSnowMap-Ebene zeigt Pisten trotzdem an."}
+    const pl=uniq(pistes).sort((x,y)=>order.indexOf(x.tags["piste:difficulty"])-order.indexOf(y.tags["piste:difficulty"]));
+    const ln=uniq(lifts);
+    const cnt={};pistes.forEach(w=>{const d=w.tags["piste:difficulty"]||"?";cnt[d]=(cnt[d]||0)+w.len/1000});
+    const km=pistes.reduce((s,w)=>s+w.len,0)/1000;
+    const b=box();if(!b)return;
+    b.innerHTML=`<div style="margin:2px 0 8px">${ln.length} Lifte · ca. ${km.toFixed(0)} km Pisten</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${Object.entries(cnt).map(([d,c])=>`<span class="pill"><span class="dot" style="background:${(DIFF[d]||["#888"])[0]};border:1px solid #fff4"></span>${(DIFF[d]||[0,"Unbekannt"])[1]} ${c.toFixed(0)} km</span>`).join("")}</div>
+      <b style="color:var(--txt)">Lifte</b> <span class="mut">(antippen für Infos)</span><div class="list">${ln.map(w=>`<div class="tap" data-osm="${w.id}"><span>🚡 ${esc(wname(w))}</span><span>${LIFT[w.tags.aerialway]||esc(w.tags.aerialway)} ›</span></div>`).join("")||'<div>Keine benannten Lifte</div>'}</div>
+      <b style="color:var(--txt);display:block;margin-top:10px">Pisten</b><div class="list">${pl.map(w=>`<div class="tap" data-osm="${w.id}"><span><span class="dot" style="background:${(DIFF[w.tags["piste:difficulty"]]||["#888"])[0]};border:1px solid #fff4"></span>${esc(wname(w))}</span><span>${(DIFF[w.tags["piste:difficulty"]]||[0,""])[1]} ›</span></div>`).join("")||'<div>Keine benannten Pisten</div>'}</div>
+      <div class="mut" style="margin-top:8px;font-size:11px">Tipp: Lifte und Pisten auf der Karte kannst du direkt antippen. Daten: OpenStreetMap.</div>`;
+    b.querySelectorAll("[data-osm]").forEach(d=>d.onclick=()=>{const w=OSM.get(+d.dataset.osm);if(w)(w.kind==="lift"?openLift:openPiste)(w)});
+  }catch(e){const b=box();if(b)b.innerHTML="Pistendaten nicht erreichbar ("+esc(e.message||"Timeout")+")."}
+  finally{suppressAuto=false;doneBoxes.push(L.latLng(a[2],a[3]).toBounds(a[5]*2))}
 }
 
 /* ---------- Lawinenbulletin (SLF) ---------- */
@@ -551,6 +737,7 @@ $("#lyAval").onchange=async e=>{
 
 /* ---------- Skitouren-Info per Tipp ---------- */
 map.on("click",async e=>{
+  if(drawMode)return;
   if(!map.hasLayer(OVER.lyTour)&&!map.hasLayer(OVER.lyShoe))return;
   const b=map.getBounds(),s=map.getSize();
   const layers=[map.hasLayer(OVER.lyTour)?"ch.swisstopo-karto.skitouren":null,map.hasLayer(OVER.lyShoe)?"ch.swisstopo-karto.schneeschuhrouten":null].filter(Boolean).join(",");
@@ -589,51 +776,177 @@ function openFreeride(i){
 }
 $("#btnShowTours").onclick=()=>{$("#lyTour").checked=true;OVER.lyTour.addTo(map);show("map");toast("Tipp auf eine violette Route für Infos");if(map.getZoom()<11)map.setView(map.getCenter(),11)};
 
+
+/* ================= EIGENE ROUTEN ================= */
+const ownLayer=L.layerGroup().addTo(map);
+let drawMode=false,drawPts=[],drawLine=null,drawDots=L.layerGroup(),editId=null;
+function loadOwn(){try{return JSON.parse(localStorage.getItem("ski_own")||"[]")}catch(e){return[]}}
+function saveOwn(a){try{localStorage.setItem("ski_own",JSON.stringify(a))}catch(e){toast("Speicher voll")}}
+function renderOwn(){
+  ownLayer.clearLayers();
+  const a=loadOwn();
+  a.forEach(r=>{
+    const tap=e=>{L.DomEvent.stopPropagation(e);if(drawMode){addDrawPt(e.latlng);return}openOwn(r.id)};
+    if(r.pts.length>1){
+      L.polyline(r.pts,{renderer:RND,color:"#fff",weight:7,opacity:.8}).addTo(ownLayer).on("click",tap);
+      L.polyline(r.pts,{renderer:RND,color:"#00c8ff",weight:4,dashArray:"10 6"}).addTo(ownLayer).on("click",tap);
+    }
+    L.marker(r.pts[0],{icon:L.divIcon({className:"own-ic",html:"★",iconSize:[22,22]})}).addTo(ownLayer).on("click",tap)
+      .bindTooltip(esc(r.name),{direction:"top",offset:[0,-10]});
+  });
+  $("#ownList").innerHTML=a.length?a.map(r=>`<div class="card tap" data-own="${r.id}"><div class="row" style="justify-content:space-between"><b>★ ${esc(r.name)}</b><span class="pill">${esc(r.lv||"")}</span></div>
+    <div class="mut">${r.pts.length>1?(wlen(r.pts)/1000).toFixed(1)+" km":"Spot"}${r.dur?" · ⏱ "+esc(r.dur):""}</div></div>`).join("")
+    :'<div class="mut">Noch keine eigenen Routen.</div>';
+  document.querySelectorAll("[data-own]").forEach(c=>c.onclick=()=>{show("map");openOwn(c.dataset.own)});
+}
+function startDraw(){
+  show("map");closeSheet();drawMode=true;drawPts=[];editId=null;
+  drawLine=L.polyline([],{color:"#00c8ff",weight:4,dashArray:"10 6"}).addTo(map);drawDots.clearLayers().addTo(map);
+  $("#drawBar").style.display="flex";$("#search").style.display="none";updDrawBar();
+}
+function addDrawPt(ll){
+  drawPts.push([+ll.lat.toFixed(6),+ll.lng.toFixed(6)]);drawLine.setLatLngs(drawPts);
+  L.circleMarker(ll,{radius:5,color:"#fff",weight:2,fillColor:drawPts.length===1?"#3ddc97":"#00c8ff",fillOpacity:1,interactive:false}).addTo(drawDots);
+  updDrawBar();
+}
+function updDrawBar(){
+  $("#drawTxt").textContent=drawPts.length?`${drawPts.length} Punkt${drawPts.length>1?"e":""}${drawPts.length>1?" · "+(wlen(drawPts)/1000).toFixed(2)+" km":""}`:"Tippe den Start, dann der Route entlang";
+  $("#drawDone").disabled=!drawPts.length;
+}
+function endDraw(){
+  drawMode=false;if(drawLine)map.removeLayer(drawLine);drawLine=null;drawDots.clearLayers();map.removeLayer(drawDots);
+  $("#drawBar").style.display="none";$("#search").style.display="";
+}
+map.on("click",e=>{if(drawMode)addDrawPt(e.latlng)});
+$("#drawUndo").onclick=()=>{drawPts.pop();drawLine.setLatLngs(drawPts);const ls=drawDots.getLayers();if(ls.length)drawDots.removeLayer(ls[ls.length-1]);updDrawBar()};
+$("#drawCancel").onclick=endDraw;
+$("#drawDone").onclick=()=>{const pts=drawPts.slice();endDraw();ownForm({pts})};
+$("#btnDraw").onclick=startDraw;
+$("#btnNewOwn").onclick=startDraw;
+const LVS=["leicht","mittel","mittel–schwer","schwer","extrem"];
+function ownForm(r){
+  openSheet(`<h2 style="margin-top:4px">${r.id?"Route bearbeiten":"Neue eigene Route"}</h2>
+   <div class="mut">${r.pts.length>1?(wlen(r.pts)/1000).toFixed(2)+" km · "+r.pts.length+" Punkte":"Einzelner Spot"}</div>
+   <label class="fl">Name<input id="fName" maxlength="60" value="${esc(r.name||"")}" placeholder="z.B. Val Acletta Couloir"></label>
+   <label class="fl">Niveau<select id="fLv">${LVS.map(l=>`<option${l===(r.lv||"mittel")?" selected":""}>${l}</option>`).join("")}</select></label>
+   <label class="fl">Zugang – wie kommt man hin?<textarea id="fZ" rows="3" placeholder="z.B. Sessel Gendusas, oben rechts queren …">${esc(r.z||"")}</textarea></label>
+   <label class="fl">Dauer<input id="fDur" maxlength="30" value="${esc(r.dur||"")}" placeholder="z.B. 30–45 min"></label>
+   <label class="fl">Notizen / Gefahren<textarea id="fN" rows="3" placeholder="z.B. nur bei Stufe 1–2, Felsband unten links">${esc(r.notes||"")}</textarea></label>
+   <button class="btn wide" id="fSave" style="margin-top:12px">Speichern</button>`);
+  $("#fSave").onclick=()=>{
+    const name=$("#fName").value.trim();if(!name){toast("Bitte einen Namen eingeben");return}
+    const a=loadOwn(),rec={...r,id:r.id||String(Date.now()),name,lv:$("#fLv").value,z:$("#fZ").value.trim(),dur:$("#fDur").value.trim(),notes:$("#fN").value.trim()};
+    const i=a.findIndex(x=>x.id===rec.id);if(i>=0)a[i]=rec;else a.push(rec);
+    saveOwn(a);renderOwn();toast("Route gespeichert");openOwn(rec.id);
+  };
+}
+function openOwn(id){
+  const r=loadOwn().find(x=>x.id===id);if(!r)return;
+  hlLayer.clearLayers();if(r.pts.length>1)L.polyline(r.pts,{color:"#ff2fd2",weight:9,opacity:.45,interactive:false}).addTo(hlLayer);
+  map.fitBounds(L.latLngBounds(r.pts).pad(r.pts.length>1?0.4:0),{maxZoom:15,paddingBottomRight:[0,250]});
+  const len=r.pts.length>1?wlen(r.pts):0;
+  openSheet(`<h2 style="margin-top:4px">★ ${esc(r.name)}</h2><div class="row" style="gap:6px"><span class="pill">${esc(r.lv||"")}</span><span class="mut">Eigene Route</span></div>
+   <div id="avBox" class="card" style="margin-top:10px"><span class="mut">Lawinengefahr wird geladen …</span></div>
+   <div class="grid">${len?`<div class="stat"><b>${(len/1000).toFixed(2)}</b><span>km Länge</span></div>`:""}
+    <div class="stat"><b id="eD">…</b><span>${len?"Höhenmeter":"m ü. M."}</span></div>
+    ${r.dur?`<div class="stat"><b style="font-size:18px">${esc(r.dur)}</b><span>Dauer</span></div>`:""}</div>
+   ${r.z?`<div class="card" style="margin-top:10px"><b>So kommst du hin</b><p style="margin:6px 0 0;white-space:pre-wrap">${esc(r.z)}</p></div>`:""}
+   ${r.notes?`<div class="warnbox" style="white-space:pre-wrap">${esc(r.notes)}</div>`:""}
+   <div class="card" style="margin-top:10px"><b>Weg zum Start (Lifte/Pisten)</b><div id="routeBox" class="mut" style="margin-top:6px">Berechne Route …</div></div>
+   <div class="row" style="margin-top:6px"><button class="btn sm ghost" id="oEdit">Bearbeiten</button><button class="btn sm ghost" id="oDel">Löschen</button></div>`);
+  getElev([r.pts[0],r.pts[r.pts.length-1]]).then(([a,b])=>{const x=$("#eD");if(x)x.textContent=a==null?"–":len?(b==null?"–":Math.round(Math.abs(a-b))):Math.round(a)}).catch(()=>{});
+  loadAvalanche(r.pts[0][0],r.pts[0][1]).then(h=>{const x=$("#avBox");if(x)x.innerHTML=h});
+  routeTo(r.pts[0],null);
+  $("#oEdit").onclick=()=>ownForm(r);
+  $("#oDel").onclick=e=>{
+    if(e.target.dataset.sure){saveOwn(loadOwn().filter(x=>x.id!==id));renderOwn();closeSheet();toast("Route gelöscht");return}
+    e.target.dataset.sure="1";e.target.textContent="Wirklich löschen?";e.target.classList.add("red");
+  };
+}
+$("#lyOwn").onchange=e=>e.target.checked?ownLayer.addTo(map):map.removeLayer(ownLayer);
+renderOwn();
+
 /* ================= STANDORT ================= */
 let meMarker=null;
 $("#btnLocate").onclick=()=>{
   if(!navigator.geolocation)return toast("GPS nicht verfügbar");
   navigator.geolocation.getCurrentPosition(p=>{
-    const ll=[p.coords.latitude,p.coords.longitude];
+    const ll=[p.coords.latitude,p.coords.longitude];lastFix=ll;
     if(!meMarker)meMarker=L.marker(ll,{icon:L.divIcon({className:"me-ic",iconSize:[16,16]})}).addTo(map);else meMarker.setLatLng(ll);
     map.flyTo(ll,14);
   },e=>toast("Standort nicht verfügbar: "+e.message),{enableHighAccuracy:true,timeout:15000});
 };
 
 /* ================= TRACKING ================= */
-let T=null,watchId=null,wakeLock=null,trackLine=null,tick=null;
-function newSession(){return{start:Date.now(),pts:[],dist:0,max:0,vert:0,runs:[],cur:null,altRef:null,dir:0,area:null}}
-async function startTracking(){
-  if(!navigator.geolocation)return toast("GPS nicht verfügbar");
-  T=newSession();
-  trackLine=L.polyline([],{color:"#3ddc97",weight:4}).addTo(map);
-  try{wakeLock=await navigator.wakeLock?.request("screen")}catch(e){}
-  watchId=navigator.geolocation.watchPosition(onPos,e=>toast("GPS-Fehler: "+e.message),{enableHighAccuracy:true,maximumAge:0,timeout:30000});
-  tick=setInterval(renderTrack,1000);
-  $("#btnStart").textContent="Tracking stoppen & speichern";$("#btnStart").classList.add("red");
-  $("#trackBadge").style.display="block";
-  toast("Tracking läuft – warte auf GPS …");
+const NATIVE=!!window.AndroidGPS;   // in der Android-App: GPS-Dienst läuft auch bei Bildschirm aus
+let T=null,tracking=false,watchId=null,wakeLock=null,trackLine=null,tick=null,pullTimer=null,saveTimer=null;
+function newSession(){return{start:Date.now(),pts:[],line:[],dist:0,max:0,vert:0,runs:[],cur:null,altRef:null,dir:0,area:null}}
+function trackUI(on){
+  $("#btnStart").textContent=on?"Tracking stoppen & speichern":"Tracking starten";
+  $("#btnStart").classList.toggle("red",on);
+  $("#trackBadge").style.display=on?"block":"none";
 }
-function stopTracking(){
-  navigator.geolocation.clearWatch(watchId);watchId=null;clearInterval(tick);
-  try{wakeLock?.release()}catch(e){}wakeLock=null;
+function beginTimers(){
+  tick=setInterval(renderTrack,1000);
+  saveTimer=setInterval(saveLive,15000);
+  if(NATIVE)pullTimer=setInterval(pullNative,1000);
+}
+async function startTracking(){
+  if(!NATIVE&&!navigator.geolocation)return toast("GPS nicht verfügbar");
+  T=newSession();tracking=true;
+  trackLine=L.polyline([],{color:"#3ddc97",weight:4}).addTo(map);
+  if(NATIVE){AndroidGPS.start()}
+  else{
+    try{wakeLock=await navigator.wakeLock?.request("screen")}catch(e){}
+    watchId=navigator.geolocation.watchPosition(onPos,e=>toast("GPS-Fehler: "+e.message),{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  }
+  beginTimers();trackUI(true);
+  toast(NATIVE?"Tracking läuft – auch mit gesperrtem Bildschirm":"Tracking läuft – Bildschirm bitte anlassen");
+}
+function pullNative(){
+  if(!NATIVE||!T)return;
+  let arr=[];try{arr=JSON.parse(AndroidGPS.drain())}catch(e){}
+  arr.forEach(p=>onPos({coords:{latitude:p.lat,longitude:p.lon,altitude:p.alt,accuracy:p.acc,speed:p.spd},timestamp:p.t}));
+}
+window.onNativeGpsDenied=()=>{toast("Ohne Standort-Erlaubnis kein Tracking");stopTracking(true)};
+function stopTracking(discard){
+  if(NATIVE){pullNative();AndroidGPS.stop()}
+  else{navigator.geolocation.clearWatch(watchId);watchId=null;try{wakeLock?.release()}catch(e){}wakeLock=null}
+  clearInterval(tick);clearInterval(pullTimer);clearInterval(saveTimer);
+  tracking=false;
   finishRun();
-  if(T&&T.pts.length>5){
+  if(!discard&&T&&T.line.length>5){
     const h=loadHist();
     h.unshift({start:T.start,end:Date.now(),dist:T.dist,max:T.max,vert:T.vert,runs:T.runs,area:T.area,
-      track:T.pts.filter((_,i)=>i%3===0).map(p=>[+p.lat.toFixed(5),+p.lon.toFixed(5)])});
+      track:T.line.filter((_,i)=>i%3===0)});
     saveHist(h.slice(0,50));toast("Session gespeichert");
-  }else toast("Zu wenig Daten – nicht gespeichert");
-  $("#btnStart").textContent="Tracking starten";$("#btnStart").classList.remove("red");
-  $("#trackBadge").style.display="none";
+  }else if(!discard)toast("Zu wenig Daten – nicht gespeichert");
+  try{localStorage.removeItem("ski_live")}catch(e){}
+  trackUI(false);
   renderHist();
 }
-$("#btnStart").onclick=()=>watchId==null?startTracking():stopTracking();
+$("#btnStart").onclick=()=>tracking?stopTracking():startTracking();
+// laufende Session zwischenspeichern (falls Android die App im Hintergrund schliesst)
+function saveLive(){
+  if(!T)return;
+  try{localStorage.setItem("ski_live",JSON.stringify({...T,pts:T.pts.slice(-20)}))}catch(e){}
+}
+function resumeIfRunning(){
+  if(!NATIVE||!AndroidGPS.isRunning())return;
+  try{T=JSON.parse(localStorage.getItem("ski_live")||"null")}catch(e){T=null}
+  if(!T)T=newSession();
+  tracking=true;
+  trackLine=L.polyline(T.line,{color:"#3ddc97",weight:4}).addTo(map);
+  beginTimers();trackUI(true);pullNative();
+  toast("Laufendes Tracking fortgesetzt");
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&tracking){pullNative();renderTrack();saveLive()}});
 
 function onPos(p){
   const c=p.coords;
   if(c.accuracy>50)return; // ungenaue Fixe ignorieren
   const pt={lat:c.latitude,lon:c.longitude,alt:c.altitude,t:p.timestamp,acc:c.accuracy,spd:c.speed};
+  lastFix=[pt.lat,pt.lon];
   const prev=T.pts[T.pts.length-1];
   if(prev){
     const d=hav(prev.lat,prev.lon,pt.lat,pt.lon),dt=(pt.t-prev.t)/1000;
@@ -650,10 +963,11 @@ function onPos(p){
     pt.v=0;
     // erstes Fix: Skigebiet bestimmen + Pisten laden
     const near=AREAS.map(a=>({a,d:hav(pt.lat,pt.lon,a[2],a[3])})).sort((x,y)=>x.d-y.d)[0];
-    if(near&&near.d<15000){T.area=near.a[0];fetchPistes(pt.lat,pt.lon,6000).then(els=>{loadedPistes=els.filter(e=>e.tags&&e.tags["piste:type"]==="downhill").map(e=>({t:e.tags,ll:e.geometry.map(g=>[g.lat,g.lon])}))}).catch(()=>{})}
+    if(near&&near.d<15000){T.area=near.a[0];fetchPistes(pt.lat,pt.lon,6000).then(drawOSM).catch(()=>{})}
     map.setView([pt.lat,pt.lon],15);
   }
-  T.pts.push(pt);
+  T.pts.push(pt);if(T.pts.length>60)T.pts.splice(0,T.pts.length-30);
+  T.line.push([+pt.lat.toFixed(5),+pt.lon.toFixed(5)]);
   trackLine.addLatLng([pt.lat,pt.lon]);
   if(!meMarker)meMarker=L.marker([pt.lat,pt.lon],{icon:L.divIcon({className:"me-ic",iconSize:[16,16]})}).addTo(map);else meMarker.setLatLng([pt.lat,pt.lon]);
   detectRuns(pt);
@@ -690,14 +1004,16 @@ function finishRun(){
 }
 // welche Pisten wurden befahren? (nächste Piste je Punkt, < 60 m)
 function matchPistes(pts){
-  if(!loadedPistes.length)return[];
+  const ps=[...OSM.values()].filter(w=>w.kind==="piste");
+  if(!ps.length||!pts.length)return[];
+  const la=pts.map(p=>p.lat),lo=pts.map(p=>p.lon);
+  const bb=L.latLngBounds([Math.min(...la),Math.min(...lo)],[Math.max(...la),Math.max(...lo)]).pad(0.2);
+  const cand=ps.filter(w=>w.ll.some(q=>bb.contains(q)));
   const hits={};
   pts.filter((_,i)=>i%3===0).forEach(p=>{
     let best=null,bd=60;
-    for(const ps of loadedPistes){
-      for(let k=0;k<ps.ll.length;k+=1){const d=hav(p.lat,p.lon,ps.ll[k][0],ps.ll[k][1]);if(d<bd){bd=d;best=ps}}
-    }
-    if(best){const n=best.t["piste:name"]||best.t.name||(best.t["piste:ref"]?"Piste "+best.t["piste:ref"]:null);if(n)hits[n]=(hits[n]||0)+1}
+    for(const w of cand)for(const q of w.ll){const d=hav(p.lat,p.lon,q[0],q[1]);if(d<bd){bd=d;best=w}}
+    if(best){const n=wname(best);if(n)hits[n]=(hits[n]||0)+1}
   });
   return Object.entries(hits).sort((a,b)=>b[1]-a[1]).filter(([,c])=>c>=2).slice(0,3).map(([n])=>n);
 }
@@ -757,7 +1073,11 @@ window.onAndroidBack=function(){
   if(!document.querySelector("nav button.on")||document.querySelector("nav button.on").dataset.v!=="map"){show("map");return true}
   return false;
 };
+$("#trackHint").textContent=NATIVE
+  ?"Tracking läuft auch mit gesperrtem Bildschirm weiter (Benachrichtigung oben). Handy in die Innentasche, nicht in den Rucksack."
+  :"Im Browser: Bildschirm während dem Tracking anlassen. In der Android-App läuft es auch bei gesperrtem Bildschirm.";
 renderHist();
+resumeIfRunning();
 </script>
 </body>
 </html>
