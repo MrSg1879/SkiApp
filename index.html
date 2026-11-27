@@ -82,6 +82,14 @@ ol.route{margin:8px 0 10px;padding-left:22px}ol.route li{margin:4px 0}
 .me-ic{background:#3ddc97;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px #3ddc9744}
 .warnbox{border-left:4px solid var(--warn);background:#2a2214;padding:10px 12px;border-radius:8px;font-size:13px;margin:10px 0}
 a{color:var(--acc)}
+.segs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px;gap:4px}
+.segs button{flex:1;border:0;background:none;color:var(--mut);padding:9px 0;border-radius:9px;font-weight:600;font-size:14px}
+.segs button.on{background:var(--acc);color:#04111f}
+.park-ic{background:#ff2fd2;color:#fff;border:2px solid #fff;border-radius:6px;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 6px #0009}
+.fab.sos{background:var(--bad);color:#fff;font-weight:900;font-size:13px;letter-spacing:.5px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.sosbtn{font-size:17px;padding:14px}
+.sospos{font:600 17px/1.5 ui-monospace,Menlo,monospace;color:var(--txt);user-select:text;-webkit-user-select:text}
 #splash{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 80% at 50% 35%,#163059 0%,#07162e 55%,#020f21 100%);transition:opacity .5s ease,visibility 0s .5s}
 #splash.off{opacity:0;visibility:hidden}
 #splash .sp-in{display:flex;flex-direction:column;align-items:center;animation:spIn .9s cubic-bezier(.2,.8,.2,1) both}
@@ -117,6 +125,7 @@ nav button{font-size:10px;min-width:0}
 <button class="fab" id="btnLayers" style="top:calc(12px + var(--st))" title="Ebenen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></button>
 <button class="fab" id="btnLocate" style="top:calc(66px + var(--st))" title="Mein Standort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
 <button class="fab" id="btnDraw" style="top:calc(120px + var(--st))" title="Eigene Route einzeichnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+<button class="fab sos" id="btnSOS" style="top:calc(174px + var(--st))" title="Notfall">SOS</button>
 <div id="drawBar"><span id="drawTxt"></span><button class="btn sm ghost" id="drawUndo">↶</button><button class="btn sm ghost" id="drawCancel">Abbrechen</button><button class="btn sm" id="drawDone">Fertig</button></div>
 <div id="trackBadge">● REC</div>
 <div id="layersPanel">
@@ -136,6 +145,8 @@ nav button{font-size:10px;min-width:0}
   <label><input type="checkbox" id="lyAval"> Lawinengefahr (SLF)</label>
   <label><input type="checkbox" id="lyFree" checked> Freeride-Spots</label>
   <label><input type="checkbox" id="lyOwn" checked> Eigene Routen ★</label>
+  <label><input type="checkbox" id="lyPark" checked> Snowparks 🛹</label>
+  <div class="mut" style="font-size:12px;margin-top:6px">Tipp: Lange auf die Karte drücken<br>= Hang-Check (Neigung, Exposition)</div>
 </div>
 
 <div id="sheet"><div class="grab"></div><button class="close" id="sheetClose">×</button><div id="sheetBody"></div></div>
@@ -152,29 +163,37 @@ nav button{font-size:10px;min-width:0}
     <div class="stat"><b id="tRuns">0</b><span>Abfahrten</span></div>
     <div class="stat"><b id="tAlt">–</b><span>m ü. M.</span></div>
     <div class="stat"><b id="tAcc">–</b><span>GPS-Genauigkeit (m)</span></div>
+    <div class="stat"><b id="tJumps">0</b><span>🛫 Sprünge</span></div>
+    <div class="stat"><b id="tAir">–</b><span>s beste Airtime</span></div>
   </div>
   <div style="margin:14px 0" class="row">
     <button class="btn wide" id="btnStart">Tracking starten</button>
   </div>
   <p class="mut" id="trackHint">Tipp: Handy in die Innentasche, nicht in den Rucksack – sonst leidet das GPS.</p>
+  <button class="btn red wide" id="btnSOS2" style="margin-bottom:6px">🆘 Notfall – Rega &amp; Position</button>
   <h2>Abfahrten dieser Session</h2>
   <div id="runList" class="mut">Noch keine Abfahrten.</div>
 </section>
 
-<!-- FREERIDE / TOUREN -->
+<!-- SPOTS -->
 <section class="view" id="vFree">
-  <h1>Freeride &amp; Touren</h1>
-  <div class="warnbox"><b>Achtung:</b> Abseits der Pisten gibt es keine Sicherung. Nur mit LVS, Schaufel, Sonde, Ausbildung – und nach Check des aktuellen <a href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/" target="_blank">SLF-Lawinenbulletins</a>. Zeiten/Infos sind Richtwerte.</div>
-  <div class="card">
-    <b>Skitourenrouten</b>
-    <p class="mut" style="margin:6px 0 10px">Alle offiziellen SAC-Skitouren der Schweiz als Kartenebene. Auf eine Route tippen zeigt Infos (Name, Start, Ziel, Schwierigkeit). Orange gestrichelt = Freeride/Backcountry aus OpenStreetMap.</p>
-    <button class="btn sm" id="btnShowTours">Auf Karte zeigen</button>
+  <h1>Spots</h1>
+  <div class="segs"><button data-seg="fr">Freeride</button><button data-seg="park">Parks</button><button data-seg="own">Eigene</button></div>
+  <div class="seg" id="seg-fr">
+    <div class="warnbox"><b>Achtung:</b> Abseits der Pisten gibt es keine Sicherung. Nur mit LVS, Schaufel, Sonde, Ausbildung – und nach Check des aktuellen <a href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/" target="_blank">SLF-Lawinenbulletins</a>. Zeiten/Infos sind Richtwerte.</div>
+    <div class="card">
+      <b>Skitourenrouten</b>
+      <p class="mut" style="margin:6px 0 10px">Alle offiziellen SAC-Skitouren der Schweiz als Kartenebene. Orange gestrichelt auf der Karte = Freeride/Backcountry aus OpenStreetMap. Tipp: Lange auf die Karte drücken = Hang-Check (Neigung &amp; Exposition).</p>
+      <button class="btn sm" id="btnShowTours">Auf Karte zeigen</button>
+    </div>
+    <h2>Freeride-Klassiker</h2>
+    <div id="frList"></div>
   </div>
-  <h2>Meine Routen</h2>
-  <button class="btn sm" id="btnNewOwn" style="margin-bottom:10px">+ Eigene Route eintragen</button>
-  <div id="ownList"></div>
-  <h2>Freeride-Klassiker</h2>
-  <div id="frList"></div>
+  <div class="seg" id="seg-park"><div id="parkList"></div></div>
+  <div class="seg" id="seg-own">
+    <button class="btn sm" id="btnNewOwn" style="margin-bottom:10px">+ Eigene Route / Spot eintragen</button>
+    <div id="ownList"></div>
+  </div>
 </section>
 
 <!-- VERLAUF -->
@@ -190,6 +209,7 @@ nav button{font-size:10px;min-width:0}
   <div id="wxRes" class="dropdown"></div></div>
   <div class="row" style="flex-wrap:wrap;gap:6px;margin:10px 0"><button class="btn sm" id="wxMe">📍 Mein Standort</button><span id="wxFav" class="row" style="flex-wrap:wrap;gap:6px"></span></div>
   <div id="wxOut"><p class="mut">Gib einen Ort ein oder wähle deinen Standort.</p></div>
+  <div class="card" id="alertBox" style="margin-top:14px"></div>
 </section>
 
 <!-- PROFIL -->
@@ -201,7 +221,7 @@ nav button{font-size:10px;min-width:0}
 <nav>
   <button data-v="map" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Karte</button>
   <button data-v="vTrack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>Tracking</button>
-  <button data-v="vFree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 20 6-11 4 6 3-4 5 9z"/></svg>Freeride</button>
+  <button data-v="vFree"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 20 6-11 4 6 3-4 5 9z"/></svg>Spots</button>
   <button data-v="vWx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/></svg>Wetter</button>
   <button data-v="vHist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 3"/></svg>Verlauf</button>
   <button data-v="vProf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profil</button>
@@ -320,14 +340,42 @@ const DAYS=["So","Mo","Di","Mi","Do","Fr","Sa"];
 /* ================= KARTE ================= */
 const RND=L.canvas({padding:0.4,tolerance:14});   // EINE Zeichenfläche für alles + grosse Tipp-Toleranz
 const map=L.map("map",{zoomControl:false,attributionControl:true,preferCanvas:true,renderer:RND}).setView([46.75,8.3],8);
-const swiss=(layer,ext,o={})=>L.tileLayer(`https://wmts.geo.admin.ch/1.0.0/${layer}/default/current/3857/{z}/{x}/{y}.${ext}`,{maxZoom:19,maxNativeZoom:18,attribution:"© swisstopo",...o});
+/* ---------- Offline-Speicher (IndexedDB) ---------- */
+const IDB=(()=>{
+  let dbp=null;
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{
+    if(!window.indexedDB)return rej(new Error("kein IndexedDB"));
+    const r=indexedDB.open("pizline",1);
+    r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("tiles");d.createObjectStore("kv")};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=(st,mode,fn)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction(st,mode);const q=fn(t.objectStore(st));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return{
+    get:(st,k)=>tx(st,"readonly",s=>s.get(k)).catch(()=>undefined),
+    put:(st,k,v)=>tx(st,"readwrite",s=>s.put(v,k)),
+    del:(st,k)=>tx(st,"readwrite",s=>s.delete(k)).catch(()=>{})
+  };
+})();
+// Kartenkacheln: zuerst im Offline-Speicher schauen, sonst aus dem Internet
+const OffTile=L.TileLayer.extend({
+  createTile(c,done){
+    const img=document.createElement("img");img.alt="";img.setAttribute("role","presentation");
+    const url=this.getTileUrl(c);
+    img.onload=()=>{if(img._ou){URL.revokeObjectURL(img._ou);img._ou=null}done(null,img)};
+    img.onerror=e=>done(e,img);
+    IDB.get("tiles",url).then(b=>{if(b){img._ou=URL.createObjectURL(b);img.src=img._ou}else img.src=url}).catch(()=>{img.src=url});
+    return img;
+  }
+});
+const tl=(u,o)=>new OffTile(u,o);
+const tileUrl=(layer,x,y,z)=>L.Util.template(layer._url,L.extend({r:"",s:"a",x,y,z},layer.options));
+const swiss=(layer,ext,o={})=>tl(`https://wmts.geo.admin.ch/1.0.0/${layer}/default/current/3857/{z}/{x}/{y}.${ext}`,{maxZoom:19,maxNativeZoom:18,attribution:"© swisstopo",...o});
 const BASES={
-  street:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, HERE, Garmin, OSM"}),
-  esri:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, HERE, Garmin, OSM"}),
+  street:tl("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, HERE, Garmin, OSM"}),
+  esri:tl("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, HERE, Garmin, OSM"}),
   topo:swiss("ch.swisstopo.pixelkarte-farbe","jpeg"),
   winter:swiss("ch.swisstopo.pixelkarte-farbe-winter","jpeg"),
-  otm:L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenTopoMap, © OSM"}),
-  sat:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, Maxar"})
+  otm:tl("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenTopoMap, © OSM"}),
+  sat:tl("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri, Maxar"})
 };
 // Automatischer Fallback, falls ein Kartenanbieter nicht lädt
 const BASE_ORDER=["street","esri","topo","otm"];
@@ -621,9 +669,13 @@ async function openArea(i){
    <div id="avBox" class="card" style="margin-top:10px"><span class="mut">Lawinengefahr wird geladen …</span></div>
    <div class="card"><b>Schnee</b><div id="snowBox" class="mut" style="margin-top:6px">Lädt …</div><div class="row" style="margin-top:10px;flex-wrap:wrap">
       <a class="btn sm ghost" style="text-decoration:none" href="https://www.bergfex.ch/schweiz/schneewerte/" target="_blank">Bergfex Schneebericht</a>
-      <a class="btn sm ghost" style="text-decoration:none" href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/" target="_blank">SLF Schneesituation</a></div></div>
+      <a class="btn sm ghost" style="text-decoration:none" href="https://www.slf.ch/de/lawinenbulletin-und-schneesituation/" target="_blank">SLF Schneesituation</a>
+      <a class="btn sm ghost" style="text-decoration:none" href="https://www.google.com/search?q=${encodeURIComponent("Webcam "+a[0])}" target="_blank">📷 Webcams</a>
+      <button class="btn sm" id="btnOff">📥 Offline speichern</button></div></div>
    <div class="card"><b>Wetter (Berg, ${a[4]} m)</b><div id="wxBox" class="mut" style="margin-top:6px">Lädt …</div></div>
    <div class="card"><b>Lifte &amp; Pisten</b><div id="lpBox" class="mut" style="margin-top:6px">Lädt Daten aus OpenStreetMap …</div></div>`);
+  $("#btnOff").onclick=e=>downloadArea(i,e.target);
+  if(offList().some(o=>o.name===a[0]))$("#btnOff").textContent="✓ Offline – aktualisieren";
   loadWeather(a);
   loadPistes(a);
   loadAvalanche(a[2],a[3]).then(h=>{const b=$("#avBox");if(b)b.innerHTML=h});
@@ -704,8 +756,16 @@ async function fetchPistes(lat,lon,r){
   const key=lat.toFixed(3)+","+lon.toFixed(3)+","+r;
   if(pisteCache[key])return pisteCache[key];
   const q=`[out:json][timeout:25];(way["aerialway"]["aerialway"!~"zip_line|goods|pylon|station"](around:${r},${lat},${lon});way["piste:type"~"downhill|skitour|backcountry"](around:${r},${lat},${lon}););out tags geom;`;
-  const j=await overpass(q);
-  return pisteCache[key]=j.elements.filter(e=>e.geometry);
+  try{
+    const j=await overpass(q);
+    const els=j.elements.filter(e=>e.geometry);
+    IDB.put("kv","osm:"+key,els).catch(()=>{});
+    return pisteCache[key]=els;
+  }catch(e){
+    const c=await IDB.get("kv","osm:"+key);
+    if(c){toast("Offline: gespeicherte Pisten",1500);return pisteCache[key]=c}
+    throw e;
+  }
 }
 const LIFT={cable_car:"Luftseilbahn",gondola:"Gondelbahn",mixed_lift:"Kombibahn",chair_lift:"Sesselbahn",drag_lift:"Skilift","t-bar":"Bügellift","j-bar":"Ankerlift",platter:"Tellerlift",rope_tow:"Seillift",magic_carpet:"Förderband",funicular:"Standseilbahn"};
 async function loadPistes(a){
@@ -924,7 +984,7 @@ $("#btnLocate").onclick=()=>{
 /* ================= TRACKING ================= */
 const NATIVE=!!window.AndroidGPS;   // in der Android-App: GPS-Dienst läuft auch bei Bildschirm aus
 let T=null,tracking=false,watchId=null,wakeLock=null,trackLine=null,tick=null,pullTimer=null,saveTimer=null;
-function newSession(){return{start:Date.now(),pts:[],line:[],dist:0,max:0,vert:0,runs:[],cur:null,altRef:null,dir:0,area:null}}
+function newSession(){return{start:Date.now(),pts:[],line:[],jumps:[],dist:0,max:0,vert:0,runs:[],cur:null,altRef:null,dir:0,area:null}}
 function trackUI(on){
   $("#btnStart").textContent=on?"Tracking stoppen & speichern":"Tracking starten";
   $("#btnStart").classList.toggle("red",on);
@@ -943,6 +1003,8 @@ async function startTracking(){
   else{
     try{wakeLock=await navigator.wakeLock?.request("screen")}catch(e){}
     watchId=navigator.geolocation.watchPosition(onPos,e=>toast("GPS-Fehler: "+e.message),{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+    try{if(typeof DeviceMotionEvent!=="undefined"&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}
+    window.addEventListener("devicemotion",onMotion);
   }
   beginTimers();trackUI(true);
   toast(NATIVE?"Tracking läuft – auch mit gesperrtem Bildschirm":"Tracking läuft – Bildschirm bitte anlassen");
@@ -951,17 +1013,33 @@ function pullNative(){
   if(!NATIVE||!T)return;
   let arr=[];try{arr=JSON.parse(AndroidGPS.drain())}catch(e){}
   arr.forEach(p=>onPos({coords:{latitude:p.lat,longitude:p.lon,altitude:p.alt,accuracy:p.acc,speed:p.spd},timestamp:p.t}));
+  let js=[];try{js=JSON.parse(AndroidGPS.drainJumps?AndroidGPS.drainJumps():"[]")}catch(e){}
+  js.forEach(addJump);
+}
+// Airtime: Sprung speichern (Höhe grob aus Flugzeit: h = g·t²/8)
+function addJump(j){
+  if(!T)return;if(!T.jumps)T.jumps=[];
+  j.h=+(9.81*(j.d/1000)**2/8).toFixed(2);T.jumps.push(j);
+  if(document.visibilityState==="visible")toast(`🛫 Airtime ${(j.d/1000).toFixed(2)} s`,1500);
+}
+// Im Browser: Sprünge über den Bewegungssensor (nur mit Bildschirm an)
+let motionLow=0;
+function onMotion(e){
+  const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+  const m=Math.hypot(a.x,a.y,a.z),t=Date.now();
+  if(m<3){if(!motionLow)motionLow=t}
+  else if(m>4.5&&motionLow){const d=t-motionLow;motionLow=0;if(d>=300&&d<=4000)addJump({t,d})}
 }
 window.onNativeGpsDenied=()=>{toast("Ohne Standort-Erlaubnis kein Tracking");stopTracking(true)};
 function stopTracking(discard){
   if(NATIVE){pullNative();AndroidGPS.stop()}
-  else{navigator.geolocation.clearWatch(watchId);watchId=null;try{wakeLock?.release()}catch(e){}wakeLock=null}
+  else{navigator.geolocation.clearWatch(watchId);watchId=null;window.removeEventListener("devicemotion",onMotion);try{wakeLock?.release()}catch(e){}wakeLock=null}
   clearInterval(tick);clearInterval(pullTimer);clearInterval(saveTimer);
   tracking=false;
   finishRun();
   if(!discard&&T&&T.line.length>5){
     const h=loadHist();
-    h.unshift({start:T.start,end:Date.now(),dist:T.dist,max:T.max,vert:T.vert,runs:T.runs,area:T.area,
+    h.unshift({start:T.start,end:Date.now(),dist:T.dist,max:T.max,vert:T.vert,runs:T.runs,area:T.area,jumps:(T.jumps||[]).map(j=>({t:j.t,d:j.d,h:j.h})),
       track:T.line.filter((_,i)=>i%3===0)});
     saveHist(h.slice(0,50));toast("Session gespeichert");
   }else if(!discard)toast("Zu wenig Daten – nicht gespeichert");
@@ -1044,7 +1122,8 @@ function finishRun(){
   const drop=r.top-r.bottom;
   if(drop<MIN_DROP||r.pts.length<5)return;
   T.vert+=drop;
-  T.runs.push({start:r.start,dur:(r.end-r.start)/1000,drop,dist:r.dist,max:Math.min(r.max,T.max||r.max),pistes:matchPistes(r.pts)});
+  T.runs.push({start:r.start,dur:(r.end-r.start)/1000,drop,dist:r.dist,max:Math.min(r.max,T.max||r.max),pistes:matchPistes(r.pts),
+    jumps:(T.jumps||[]).filter(j=>j.t>=r.start&&j.t<=(r.end||Date.now())).length});
 }
 // welche Pisten wurden befahren? (nächste Piste je Punkt, < 60 m)
 function matchPistes(pts){
@@ -1073,12 +1152,13 @@ function renderTrack(){
   $("#tRuns").textContent=T.runs.length+(T.cur&&curDrop>=MIN_DROP?" (+1)":"");
   $("#tAlt").textContent=last&&last.alt!=null?Math.round(last.alt):"–";
   $("#tAcc").textContent=last?Math.round(last.acc):"–";
+  const jj=T.jumps||[];$("#tJumps").textContent=jj.length;$("#tAir").textContent=jj.length?(Math.max(...jj.map(j=>j.d))/1000).toFixed(2):"–";
   $("#trackBadge").textContent="● REC "+fmtT((Date.now()-T.start)/1000);
   $("#runList").innerHTML=T.runs.length?T.runs.slice().reverse().map(runHtml).join(""):"Noch keine Abfahrten.";
 }
 function runHtml(r,i){
   return `<div class="card"><div class="row" style="justify-content:space-between"><b>${r.pistes&&r.pistes.length?esc(r.pistes.join(" → ")):"Abfahrt"}</b><span class="mut">${new Date(r.start).toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}</span></div>
-   <div class="mut">↓ ${Math.round(r.drop)} Hm · ${(r.dist/1000).toFixed(1)} km · ${fmtT(r.dur)} · max ${Math.round(r.max)} km/h</div></div>`;
+   <div class="mut">↓ ${Math.round(r.drop)} Hm · ${(r.dist/1000).toFixed(1)} km · ${fmtT(r.dur)} · max ${Math.round(r.max)} km/h${r.jumps?" · 🛫 "+r.jumps+" Sprünge":""}</div></div>`;
 }
 
 /* ================= VERLAUF ================= */
@@ -1094,7 +1174,9 @@ function renderHist(){
      <div class="stat"><b>${Math.round(tot.v).toLocaleString("de-CH")}</b><span>Hm Abfahrt total</span></div><div class="stat"><b>${Math.round(tot.m)}</b><span>km/h Rekord</span></div></div>`+
    h.map((s,i)=>`<div class="card" data-h="${i}"><div class="row" style="justify-content:space-between"><b>${new Date(s.start).toLocaleDateString("de-CH",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}</b><span class="mut">${esc(s.area||"")}</span></div>
      <div class="mut">${(s.dist/1000).toFixed(1)} km · ↓ ${Math.round(s.vert)} Hm · ${s.runs.length} Abfahrten · max ${Math.round(s.max)} km/h · ${fmtT((s.end-s.start)/1000)}</div>
-     <div class="row" style="margin-top:8px"><button class="btn sm ghost" data-show="${i}">Auf Karte</button><button class="btn sm ghost" data-del="${i}">Löschen</button></div></div>`).join("");
+     ${s.jumps&&s.jumps.length?`<div class="mut">🛫 ${s.jumps.length} Sprünge · beste Airtime ${(Math.max(...s.jumps.map(j=>j.d))/1000).toFixed(2)} s</div>`:""}
+     <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-share="${i}">📸 Teilen</button><button class="btn sm ghost" data-show="${i}">Auf Karte</button><button class="btn sm ghost" data-del="${i}">Löschen</button></div></div>`).join("");
+  document.querySelectorAll("[data-share]").forEach(b=>b.onclick=()=>shareStory(h[+b.dataset.share]));
   document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{
     const s=h[+b.dataset.show];if(histLine)map.removeLayer(histLine);
     histLine=L.polyline(s.track,{color:"#ff2fd2",weight:4}).addTo(map);show("map");map.fitBounds(histLine.getBounds(),{padding:[30,30]});
@@ -1166,7 +1248,7 @@ async function loadWx(p){
     out.innerHTML=html;
     $("#wxFavBtn").onclick=()=>{let f=wxFavs();const i=f.findIndex(x=>x.lat===p.lat&&x.lon===p.lon);
       if(i>=0)f.splice(i,1);else f.push(p);try{localStorage.setItem("ski_wxfav",JSON.stringify(f.slice(0,12)))}catch(e){}
-      renderWxFavs();$("#wxFavBtn").textContent=i>=0?"☆ Merken":"★ Favorit"};
+      renderWxFavs();pushAlerts();renderAlertUI();$("#wxFavBtn").textContent=i>=0?"☆ Merken":"★ Favorit"};
   }catch(e){out.innerHTML='<div class="mut">Wetter konnte nicht geladen werden.</div>'}
 }
 renderWxFavs();
@@ -1228,7 +1310,7 @@ function statsHtml(){
    <div class="stat"><b>${(t.d/1000).toFixed(0)}</b><span>km total</span></div><div class="stat"><b>${Math.round(t.v).toLocaleString("de-CH")}</b><span>Hm Abfahrt</span></div>
    <div class="stat"><b>${Math.round(t.m)}</b><span>km/h Rekord</span></div><div class="stat"><b>${o.length}</b><span>eigene Routen</span></div></div>`;
 }
-function renderProfile(){
+function renderProfileBase(){
   const el=$("#profOut");if(!el)return;
   if(!CLOUD){
     el.innerHTML=`<div class="card"><b>Cloud-Speicher noch nicht eingerichtet</b><p class="mut" style="margin:6px 0 0">Deine Sessions und Routen sind aktuell nur auf diesem Gerät gespeichert. Sobald der Server (Supabase) verbunden ist, kannst du hier ein Konto erstellen.</p></div><h2>Deine Statistik</h2>`+statsHtml();
@@ -1263,6 +1345,261 @@ function renderProfile(){
 }
 renderProfile();
 if(CLOUD&&auth)syncNow(true);
+
+
+/* ================= SCHWEIZER KOORDINATEN (LV95) ================= */
+function toLV95(lat,lon){
+  const p=(lat*3600-169028.66)/10000,l=(lon*3600-26782.5)/10000;
+  const E=2600072.37+211455.93*l-10938.51*l*p-0.36*l*p*p-44.54*l*l*l;
+  const N=1200147.07+308807.95*p+3745.25*l*l+76.63*p*p-194.56*l*l*p+119.79*p*p*p;
+  return[E,N];
+}
+const fmtCH=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,"'");
+
+/* ================= NOTFALL ================= */
+function openSOS(){
+  openSheet(`<h2 style="margin-top:4px;color:var(--bad)">🆘 Notfall</h2>
+   <a class="btn red wide sosbtn" href="tel:1414">🚁 Rega anrufen – 1414</a>
+   <div class="row" style="margin-top:8px"><a class="btn ghost sosbtn" style="flex:1" href="tel:144">🚑 Sanität 144</a><a class="btn ghost sosbtn" style="flex:1" href="tel:112">📞 Notruf 112</a></div>
+   <div class="card" style="margin-top:12px"><b>Deine Position zum Durchgeben</b><div id="sosPos" class="mut" style="margin-top:6px">GPS wird abgefragt …</div></div>
+   <div class="warnbox"><b>Bei Lawine:</b> Sofort selber suchen (LVS auf Suchen), Notruf parallel absetzen. Die ersten 15 Minuten entscheiden.<br><b>Am Telefon:</b> Wer, was, wo (Koordinaten unten), wie viele Verletzte, Wetter/Sicht.</div>`);
+  const show=(lat,lon,alt,acc)=>{
+    const[E,N]=toLV95(lat,lon),txt=`LV95: ${fmtCH(E)} / ${fmtCH(N)}\nWGS84: ${lat.toFixed(5)}, ${lon.toFixed(5)}${alt!=null?"\nHöhe: ca. "+Math.round(alt)+" m":""}`;
+    const near=AREAS.map(a=>({a,d:hav(lat,lon,a[2],a[3])})).sort((x,y)=>x.d-y.d)[0];
+    const b=$("#sosPos");if(!b)return;
+    b.innerHTML=`<div class="sospos">${esc(txt).replace(/\n/g,"<br>")}</div>
+      <div class="mut" style="margin-top:6px">${acc?"Genauigkeit ±"+Math.round(acc)+" m · ":""}${near&&near.d<20000?"bei "+esc(near.a[0]):""}</div>
+      <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn sm ghost" id="sosCopy">Kopieren</button>
+      <a class="btn sm ghost" style="text-decoration:none" href="sms:?body=${encodeURIComponent("NOTFALL – meine Position: "+txt.replace(/\n/g," | ")+" https://maps.google.com/?q="+lat.toFixed(5)+","+lon.toFixed(5))}">Per SMS senden</a></div>`;
+    $("#sosCopy").onclick=()=>{try{navigator.clipboard.writeText(txt).then(()=>toast("Kopiert"),()=>toast("Bitte Text markieren"))}catch(e){toast("Bitte Text markieren")}};
+  };
+  if(lastFix)show(lastFix[0],lastFix[1],null,null);
+  if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{lastFix=[p.coords.latitude,p.coords.longitude];show(p.coords.latitude,p.coords.longitude,p.coords.altitude,p.coords.accuracy)},
+    ()=>{if(!lastFix){const b=$("#sosPos");if(b)b.textContent="Kein GPS – beschreibe deinen Standort (Skigebiet, Lift, Piste)."}},{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+}
+$("#btnSOS").onclick=openSOS;$("#btnSOS2").onclick=()=>{show("map");openSOS()};
+
+/* ================= HANG-CHECK (lange auf Karte drücken) ================= */
+const ASP=["N","NO","O","SO","S","SW","W","NW"];
+async function swissHeight(lat,lon){
+  const[E,N]=toLV95(lat,lon);
+  const j=await getJSON(`https://api3.geo.admin.ch/rest/services/height?easting=${E.toFixed(1)}&northing=${N.toFixed(1)}&sr=2056`,{},10000);
+  const h=parseFloat(j.height);if(isNaN(h))throw new Error("keine Höhe");return h;
+}
+async function slopeCheck(ll){
+  const pop=L.popup({maxWidth:260}).setLatLng(ll).setContent('<span class="mut">Hang wird vermessen …</span>').openOn(map);
+  const d=15,dLat=d/111320,dLon=d/(111320*Math.cos(ll.lat*Math.PI/180));
+  try{
+    const[h0,hN,hS,hE,hW]=await Promise.all([[0,0],[dLat,0],[-dLat,0],[0,dLon],[0,-dLon]].map(([a,b])=>swissHeight(ll.lat+a,ll.lng+b)));
+    const gx=(hE-hW)/(2*d),gy=(hN-hS)/(2*d);
+    const slope=Math.atan(Math.hypot(gx,gy))*180/Math.PI;
+    let az=Math.atan2(-gx,-gy)*180/Math.PI;if(az<0)az+=360;
+    const col=slope<30?"#3ddc97":slope<35?"#ffd400":slope<40?"#ff9900":"#ff3b30";
+    let html=`<b style="font-size:15px">Hang-Check</b>
+      <div style="margin-top:6px"><span style="font-size:24px;font-weight:800;color:${col}">${Math.round(slope)}°</span> Neigung</div>
+      <div>Exposition: <b>${slope<3?"flach":ASP[Math.round(az/45)%8]}</b> · Höhe: <b>${Math.round(h0)} m</b></div>
+      <div class="mut" style="margin-top:4px">${slope>=30?"⚠ Ab 30° lawinenrelevant!":"Unter 30° – flacher als typische Lawinenhänge."}</div>
+      <div id="slAv" style="margin-top:6px" class="mut">Lawinenstufe …</div>
+      <div class="mut" style="font-size:11px;margin-top:4px">swisstopo-Höhenmodell, Mittel über ca. 30 m</div>`;
+    pop.setContent(html);
+    loadAvalanche(ll.lat,ll.lng).then(h=>{const x=document.getElementById("slAv");if(x)x.innerHTML=h});
+  }catch(e){pop.setContent('Hang-Check nur in der Schweiz und mit Internet möglich.')}
+}
+map.on("contextmenu",e=>{if(drawMode)return;slopeCheck(e.latlng)});
+
+/* ================= PARKS (OpenStreetMap snow_park) ================= */
+let PARKS=null;const parkLayer=L.layerGroup().addTo(map);
+async function loadParks(force){
+  let cached=null;try{cached=JSON.parse(localStorage.getItem("ski_parks")||"null")}catch(e){}
+  if(!force&&cached&&Date.now()-cached.t<7*864e5){PARKS=cached.p;drawParks();return PARKS}
+  try{
+    const q='[out:json][timeout:90];area["ISO3166-1"="CH"][admin_level=2]->.ch;(node["piste:type"="snow_park"](area.ch);way["piste:type"="snow_park"](area.ch);relation["piste:type"="snow_park"](area.ch););out center tags;';
+    const j=await overpass(q);
+    const list=[];
+    j.elements.forEach(e=>{
+      const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(lat==null)return;
+      const t=e.tags||{},name=t.name||t["piste:name"]||null;
+      if(list.some(p=>hav(p.lat,p.lon,lat,lon)<250)){const p=list.find(p=>hav(p.lat,p.lon,lat,lon)<250);if(!p.name&&name)p.name=name;return}
+      const near=AREAS.map(a=>({a,d:hav(lat,lon,a[2],a[3])})).sort((x,y)=>x.d-y.d)[0];
+      list.push({id:e.type[0]+e.id,lat,lon,name,web:t.website||t["contact:website"]||null,area:near&&near.d<20000?near.a[0]:null,
+        diff:t["piste:difficulty"]||null,lit:t["piste:lit"]==="yes"||t.lit==="yes",desc:t.description||null});
+    });
+    PARKS=list;try{localStorage.setItem("ski_parks",JSON.stringify({t:Date.now(),p:list}))}catch(e){}
+  }catch(e){if(cached)PARKS=cached.p;else{PARKS=null;throw e}}
+  drawParks();return PARKS;
+}
+const parkName=p=>p.name||("Snowpark"+(p.area?" "+p.area.split(/[ (/]/)[0]:""));
+function drawParks(){
+  parkLayer.clearLayers();
+  (PARKS||[]).forEach(p=>{
+    L.marker([p.lat,p.lon],{icon:L.divIcon({className:"park-ic",html:"P",iconSize:[22,22]}),title:parkName(p)}).addTo(parkLayer)
+     .on("click",e=>{L.DomEvent.stopPropagation(e);if(drawMode){addDrawPt(e.latlng);return}openPark(p)})
+     .bindTooltip(esc(parkName(p)),{direction:"top",offset:[0,-10]});
+  });
+}
+function renderParkList(){
+  const el=$("#parkList");
+  if(!PARKS){el.innerHTML='<div class="mut">Parks werden geladen …</div>';
+    loadParks().then(renderParkList).catch(()=>{el.innerHTML='<div class="mut">Parks konnten nicht geladen werden (Internet?). <button class="btn sm ghost" id="parkRetry">Nochmals</button></div>';$("#parkRetry").onclick=()=>{PARKS=null;renderParkList()}});return}
+  const ps=PARKS.slice();
+  if(lastFix)ps.forEach(p=>p._d=hav(lastFix[0],lastFix[1],p.lat,p.lon));
+  ps.sort((a,b)=>lastFix?a._d-b._d:(parkName(a)).localeCompare(parkName(b)));
+  el.innerHTML=`<div class="mut" style="margin-bottom:8px">${ps.length} Parks aus OpenStreetMap${lastFix?" · nach Entfernung sortiert":""}</div>`+
+    ps.map((p,i)=>`<div class="card tap" data-park="${esc(p.id)}"><div class="row" style="justify-content:space-between"><b>🛹 ${esc(parkName(p))}</b>${p._d!=null?`<span class="pill">${(p._d/1000).toFixed(p._d<10000?1:0)} km</span>`:""}</div>
+      <div class="mut">${esc(p.area||"")}${p.diff?" · "+esc(p.diff):""}${p.lit?" · beleuchtet":""}</div></div>`).join("")+
+    `<p class="mut" style="font-size:12px">Fehlt ein Park? Trag ihn unter „Eigene“ als Spot ein. <a href="#" id="parkReload">Liste neu laden</a></p>`;
+  el.querySelectorAll("[data-park]").forEach(c=>c.onclick=()=>{const p=PARKS.find(x=>x.id===c.dataset.park);show("map");openPark(p)});
+  $("#parkReload").onclick=e=>{e.preventDefault();PARKS=null;el.innerHTML='<div class="mut">Lädt …</div>';loadParks(true).then(renderParkList).catch(()=>toast("Neu laden fehlgeschlagen"))};
+}
+async function miniWx(lat,lon,box){
+  try{
+    const w=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=Europe%2FZurich&current=temperature_2m,weather_code,wind_speed_10m&hourly=snowfall,snow_depth&past_days=3&forecast_days=2`,{},12000);
+    const h=w.hourly,now=Date.now();let i=h.time.findIndex(t=>new Date(t).getTime()>=now);if(i<0)i=h.time.length-1;
+    const sum=n=>{let s=0;for(let k=Math.max(0,i-n);k<i;k++)s+=h.snowfall[k]||0;return s};
+    const b=$(box);if(b)b.innerHTML=`<div class="grid"><div class="stat"><b>${WMO[w.current.weather_code]||""} ${Math.round(w.current.temperature_2m)}°</b><span>jetzt · Wind ${Math.round(w.current.wind_speed_10m)} km/h</span></div>
+      <div class="stat"><b>${h.snow_depth?.[i]!=null?Math.round(h.snow_depth[i]*100):"–"}</b><span>cm Schnee (Modell)</span></div>
+      <div class="stat"><b>${sum(24).toFixed(0)}</b><span>cm Neuschnee 24 h</span></div><div class="stat"><b>${sum(72).toFixed(0)}</b><span>cm Neuschnee 72 h</span></div></div>`;
+  }catch(e){const b=$(box);if(b)b.textContent="Wetter nicht verfügbar."}
+}
+function openPark(p){
+  if(!p)return;
+  map.flyTo([p.lat,p.lon],15,{duration:.8});hlLayer.clearLayers();
+  const q=encodeURIComponent("Snowpark "+(p.area||parkName(p)));
+  openSheet(`<h2 style="margin-top:4px">🛹 ${esc(parkName(p))}</h2><div class="mut">${esc(p.area||"Snowpark")}${p.diff?" · "+esc(p.diff):""}${p.lit?" · beleuchtet":""}</div>
+   ${p.desc?`<p style="margin:8px 0 0">${esc(p.desc)}</p>`:""}
+   <div class="card" style="margin-top:10px"><b>Wetter &amp; Schnee am Park</b><div id="pkWx" class="mut" style="margin-top:6px">Lädt …</div></div>
+   <div class="card"><b>So kommst du hin</b><div id="routeBox" class="mut" style="margin-top:6px">Berechne Route …</div></div>
+   <div class="row" style="flex-wrap:wrap">${p.web?`<a class="btn sm ghost" style="text-decoration:none" href="${esc(/^https?:/.test(p.web)?p.web:"https://"+p.web)}" target="_blank">Webseite</a>`:""}
+   <a class="btn sm ghost" style="text-decoration:none" href="https://www.google.com/search?q=${q}+Obstacles+heute" target="_blank">Park-Infos suchen</a>
+   <a class="btn sm ghost" style="text-decoration:none" href="https://www.google.com/search?q=${q}+Webcam" target="_blank">📷 Webcam</a></div>
+   <p class="mut" style="font-size:11px">Ob der Park offen ist und welche Obstacles stehen, steht auf der Seite des Skigebiets.</p>`);
+  miniWx(p.lat,p.lon,"#pkWx");
+  routeTo([p.lat,p.lon],null);
+}
+$("#lyPark").onchange=e=>e.target.checked?parkLayer.addTo(map):map.removeLayer(parkLayer);
+// Spots-Unterreiter
+function setSeg(k){
+  document.querySelectorAll("[data-seg]").forEach(b=>b.classList.toggle("on",b.dataset.seg===k));
+  document.querySelectorAll(".seg").forEach(d=>d.style.display=d.id==="seg-"+k?"block":"none");
+  if(k==="park")renderParkList();
+  try{localStorage.setItem("ski_seg",k)}catch(e){}
+}
+document.querySelectorAll("[data-seg]").forEach(b=>b.onclick=()=>setSeg(b.dataset.seg));
+setSeg((()=>{try{return localStorage.getItem("ski_seg")||"fr"}catch(e){return"fr"}})());
+loadParks().catch(()=>{});
+
+/* ================= OFFLINE-KARTEN ================= */
+function offList(){try{return JSON.parse(localStorage.getItem("ski_offline")||"[]")}catch(e){return[]}}
+function offSave(a){try{localStorage.setItem("ski_offline",JSON.stringify(a))}catch(e){}}
+function offTiles(a){
+  const layer=BASES[curBaseKey],c=L.latLng(a[2],a[3]),bb=c.toBounds(a[5]*2+2000),urls=[];
+  for(let z=11;z<=16;z++){
+    const p1=map.project(bb.getNorthWest(),z).divideBy(256).floor(),p2=map.project(bb.getSouthEast(),z).divideBy(256).floor();
+    for(let x=p1.x;x<=p2.x;x++)for(let y=p1.y;y<=p2.y;y++)urls.push(tileUrl(layer,x,y,z));
+  }
+  return urls;
+}
+let offBusy=false;
+async function downloadArea(i,btn){
+  if(offBusy)return toast("Download läuft schon");
+  if(curBaseKey==="otm")return toast("Bitte eine andere Grundkarte wählen (Ebenen)");
+  const a=AREAS[i],urls=offTiles(a);offBusy=true;
+  let done=0,fail=0;const upd=()=>{if(btn)btn.textContent=`📥 ${Math.round(done/urls.length*100)} %`};
+  try{
+    await fetchPistes(a[2],a[3],a[5]).catch(()=>{});
+    let k=0;
+    const worker=async()=>{while(k<urls.length){const u=urls[k++];
+      try{const r=await fetch(u);if(!r.ok)throw 0;await IDB.put("tiles",u,await r.blob())}catch(e){fail++}
+      done++;if(done%10===0)upd()}};
+    await Promise.all(Array.from({length:6},worker));
+    await IDB.put("kv","offtiles:"+a[0],urls);
+    const l=offList().filter(x=>x.name!==a[0]);l.push({name:a[0],n:urls.length-fail,base:curBaseKey,date:new Date().toLocaleDateString("de-CH")});offSave(l);
+    if(btn)btn.textContent="✓ Offline gespeichert";
+    toast(fail?`Offline gespeichert (${fail} Kacheln fehlen)`:"Karte + Pisten offline gespeichert ✓");
+  }catch(e){toast("Download abgebrochen")}finally{offBusy=false;renderProfile()}
+}
+async function deleteOffline(name){
+  const urls=await IDB.get("kv","offtiles:"+name)||[];
+  for(const u of urls)await IDB.del("tiles",u);
+  await IDB.del("kv","offtiles:"+name);
+  offSave(offList().filter(x=>x.name!==name));renderProfile();toast("Offline-Karte gelöscht");
+}
+function offlineHtml(){
+  const l=offList();
+  return `<h2>Offline-Karten</h2>`+(l.length?l.map(o=>`<div class="card row" style="justify-content:space-between"><div><b>📥 ${esc(o.name)}</b><div class="mut">${o.n} Kacheln · ca. ${Math.round(o.n*0.025)} MB · ${esc(o.date)}</div></div><button class="btn sm ghost" data-offdel="${esc(o.name)}">Löschen</button></div>`).join("")
+    :'<p class="mut">Noch keine. Öffne ein Skigebiet und tippe auf „📥 Offline speichern“ – dann funktionieren Karte und Pisten auch ohne Empfang.</p>');
+}
+
+/* ================= STORY-BILD ================= */
+function storyCanvas(s,withLogo,logo){
+  const W=1080,H=1920,c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
+  const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#163059");bg.addColorStop(.55,"#07162e");bg.addColorStop(1,"#020f21");g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.fillStyle="#ffffff10";for(let i=0;i<60;i++){g.beginPath();g.arc((i*197)%W,(i*311)%700,(i%3)+1,0,7);g.fill()}
+  if(withLogo&&logo){g.save();const r=60,x=W/2-110,y=110,sz=220;g.beginPath();g.moveTo(x+r,y);g.arcTo(x+sz,y,x+sz,y+sz,r);g.arcTo(x+sz,y+sz,x,y+sz,r);g.arcTo(x,y+sz,x,y,r);g.arcTo(x,y,x+sz,y,r);g.closePath();g.clip();g.drawImage(logo,x,y,sz,sz);g.restore()}
+  else{g.fillStyle="#fff";g.font="italic 800 110px system-ui,sans-serif";g.textAlign="center";g.fillText("PizLine",W/2,250)}
+  g.textAlign="center";g.fillStyle="#9fb3d9";g.font="600 40px system-ui,sans-serif";
+  g.fillText(new Date(s.start).toLocaleDateString("de-CH",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),W/2,420);
+  g.fillStyle="#fff";g.font="800 64px system-ui,sans-serif";g.fillText(s.area||"Skitag",W/2,500,W-120);
+  // Track
+  const tr=s.track||[];const bx=90,by=560,bw=W-180,bh=640;
+  g.fillStyle="#ffffff0d";g.beginPath();g.roundRect?g.roundRect(bx,by,bw,bh,40):g.rect(bx,by,bw,bh);g.fill();
+  if(tr.length>1){
+    const la=tr.map(p=>p[0]),lo=tr.map(p=>p[1]),k=Math.cos(la[0]*Math.PI/180);
+    const minA=Math.min(...la),maxA=Math.max(...la),minO=Math.min(...lo),maxO=Math.max(...lo);
+    const sx=(bw-120)/Math.max((maxO-minO)*k,1e-6),sy=(bh-120)/Math.max(maxA-minA,1e-6),sc=Math.min(sx,sy);
+    const ox=bx+bw/2-((minO+maxO)/2-minO)*k*sc,oy=by+bh/2+((minA+maxA)/2-minA)*sc;
+    const P=p=>[ox+(p[1]-minO)*k*sc,oy-(p[0]-minA)*sc];
+    g.lineJoin=g.lineCap="round";
+    [[22,"#4fb3ff33"],[9,"#9fd8ff"]].forEach(([w,cl])=>{g.strokeStyle=cl;g.lineWidth=w;g.beginPath();tr.forEach((p,i)=>{const[x,y]=P(p);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()});
+    const[x0,y0]=P(tr[0]);g.fillStyle="#3ddc97";g.beginPath();g.arc(x0,y0,16,0,7);g.fill();
+  }
+  // Statistik
+  const jb=(s.jumps||[]).reduce((m,j)=>Math.max(m,j.d),0);
+  const st=[[(s.dist/1000).toFixed(1),"km"],[Math.round(s.vert).toLocaleString("de-CH"),"Höhenmeter ↓"],[String(s.runs.length),"Abfahrten"],
+    [String(Math.round(s.max)),"km/h Topspeed"],[jb?(jb/1000).toFixed(2)+" s":"–","beste Airtime"],[fmtT((s.end-s.start)/1000).slice(0,-3),"Std. auf der Piste"]];
+  st.forEach(([v,l],i)=>{const x=bx+(i%2)*(bw/2)+bw/4,y=1340+Math.floor(i/2)*170;
+    g.fillStyle="#fff";g.font="800 76px system-ui,sans-serif";g.fillText(v,x,y);g.fillStyle="#9fb3d9";g.font="500 34px system-ui,sans-serif";g.fillText(l,x,y+50)});
+  g.fillStyle="#ffffff55";g.font="600 34px system-ui,sans-serif";g.fillText("getrackt mit PizLine",W/2,H-70);
+  return c;
+}
+async function shareStory(s){
+  toast("Bild wird erstellt …");
+  const logo=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src="icon.png"});
+  let url;
+  try{url=storyCanvas(s,true,logo).toDataURL("image/png")}catch(e){url=storyCanvas(s,false,null).toDataURL("image/png")}
+  const b64=url.split(",")[1];
+  if(NATIVE&&AndroidGPS.shareImage){AndroidGPS.shareImage(b64);return}
+  try{
+    const blob=await (await fetch(url)).blob(),file=new File([blob],"PizLine-Skitag.png",{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Mein Skitag"});return}
+  }catch(e){}
+  openSheet(`<h2 style="margin-top:4px">Dein Skitag</h2><p class="mut">Lange aufs Bild drücken → speichern oder teilen.</p><img src="${url}" style="width:100%;border-radius:14px">`);
+}
+
+/* ================= NEUSCHNEE-ALARM ================= */
+function alertCfg(){try{return JSON.parse(localStorage.getItem("ski_snowalert")||'{"on":false,"thr":20}')}catch(e){return{on:false,thr:20}}}
+function pushAlerts(){
+  const c=alertCfg();try{localStorage.setItem("ski_snowalert",JSON.stringify(c))}catch(e){}
+  if(NATIVE&&AndroidGPS.setSnowAlerts)AndroidGPS.setSnowAlerts(JSON.stringify({on:c.on,thr:c.thr,places:wxFavs().map(p=>({name:p.name,lat:p.lat,lon:p.lon}))}));
+}
+function renderAlertUI(){
+  const c=alertCfg(),el=$("#alertBox");if(!el)return;
+  if(!NATIVE){el.innerHTML='<b>🔔 Neuschnee-Alarm</b><div class="mut" style="margin-top:4px">Nur in der Android-App verfügbar.</div>';return}
+  el.innerHTML=`<label class="row" style="justify-content:space-between"><b>🔔 Neuschnee-Alarm</b><input type="checkbox" id="alOn" ${c.on?"checked":""} style="width:22px;height:22px"></label>
+    <div class="row" style="margin-top:8px;gap:8px"><span class="mut">Melden ab</span><select id="alThr" class="inp" style="width:auto;padding:6px 10px">${[10,15,20,30,50].map(v=>`<option${v===c.thr?" selected":""}>${v}</option>`).join("")}</select><span class="mut">cm in 48 h</span></div>
+    <div class="mut" style="margin-top:6px;font-size:12px">Gilt für deine Favoriten (★). ${wxFavs().length?"Aktuell: "+wxFavs().map(p=>esc(p.name)).join(", "):"Noch keine Favoriten – such einen Ort und tippe „☆ Merken“."}</div>`;
+  $("#alOn").onchange=e=>{const n=alertCfg();n.on=e.target.checked;localStorage.setItem("ski_snowalert",JSON.stringify(n));pushAlerts();toast(n.on?"Alarm aktiv – Prüfung ca. alle 6 h":"Alarm aus")};
+  $("#alThr").onchange=e=>{const n=alertCfg();n.thr=+e.target.value;localStorage.setItem("ski_snowalert",JSON.stringify(n));pushAlerts()};
+}
+renderAlertUI();
+
+function renderProfile(){
+  renderProfileBase();
+  const el=$("#profOut");if(!el)return;
+  el.insertAdjacentHTML("beforeend",offlineHtml());
+  el.querySelectorAll("[data-offdel]").forEach(b=>b.onclick=()=>deleteOffline(b.dataset.offdel));
+}
+renderProfile();
 
 /* ================= NAVIGATION ================= */
 function show(v){
