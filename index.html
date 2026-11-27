@@ -82,6 +82,13 @@ ol.route{margin:8px 0 10px;padding-left:22px}ol.route li{margin:4px 0}
 .me-ic{background:#3ddc97;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px #3ddc9744}
 .warnbox{border-left:4px solid var(--warn);background:#2a2214;padding:10px 12px;border-radius:8px;font-size:13px;margin:10px 0}
 a{color:var(--acc)}
+.fr-mk{background:none;border:0}
+.fr-dot{width:34px;height:34px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:900;color:#04111f;box-shadow:0 2px 8px #000a}
+.fr-nm{position:absolute;top:36px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0b1220e6;color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{border:1px solid var(--line);background:var(--panel2);color:var(--mut);border-radius:99px;padding:6px 10px;font-size:12px;font-weight:600}
+.chip.on{background:var(--acc);color:#04111f;border-color:var(--acc)}
+.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.12em;color:var(--txt)}
 .mrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .mrow.first{border-top:0}.mhs{font-size:20px;color:#9fd8ff}
 .segs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px;gap:4px}
@@ -148,6 +155,7 @@ nav button{font-size:10px;min-width:0}
   <label><input type="checkbox" id="lyFree" checked> Freeride-Spots</label>
   <label><input type="checkbox" id="lyOwn" checked> Eigene Routen ★</label>
   <label><input type="checkbox" id="lyPark" checked> Snowparks 🛹</label>
+  <label><input type="checkbox" id="lyFriends" checked> Freunde 👥</label>
   <div class="mut" style="font-size:12px;margin-top:6px">Tipp: Lange auf die Karte drücken<br>= Hang-Check (Neigung, Exposition)</div>
 </div>
 
@@ -1268,8 +1276,8 @@ renderWxFavs();
 
 /* ================= PROFIL / CLOUD (Supabase) ================= */
 // ▼▼ Hier die Supabase-Daten eintragen (Project URL + anon public key) ▼▼
-const SB_URL="";
-const SB_KEY="";
+const SB_URL="https://djcvbsqthphhgnhrkzap.supabase.co";
+const SB_KEY="sb_publishable_l3pTlvidgkrP7crnYnFA3A_ih5FU98F";
 // ▲▲
 const CLOUD=!!(SB_URL&&SB_KEY);
 let auth=null,syncTimer=null,lastSync=null;
@@ -1310,6 +1318,7 @@ async function syncNow(quiet){
     try{localStorage.setItem("ski_hist",JSON.stringify(sessions));localStorage.setItem("ski_own",JSON.stringify(routes));localStorage.setItem("ski_deleted",JSON.stringify(del))}catch(e){}
     await sb("/rest/v1/user_data",{method:"POST",token:tk,prefer:"resolution=merge-duplicates,return=minimal",
       body:{user_id:auth.uid,sessions,routes,deleted:del,updated_at:new Date().toISOString()}});
+    pushStats();
     lastSync=new Date().toLocaleString("de-CH");try{localStorage.setItem("ski_lastsync",lastSync)}catch(e){}
     renderHist();renderOwn();renderProfile();
     if(!quiet)toast("Synchronisiert ✓");
@@ -1342,7 +1351,7 @@ function renderProfileBase(){
         const j=signup?await sb("/auth/v1/signup",{method:"POST",body:{email,password}})
                       :await sb("/auth/v1/token?grant_type=password",{method:"POST",body:{email,password}});
         if(!j||!j.access_token){$("#aMsg").textContent="Konto erstellt ✓ Bestätige den Link in deiner E-Mail und logge dich dann ein.";return}
-        setAuth(authFrom(j));renderProfile();syncNow();
+        setAuth(authFrom(j));myName=null;renderProfile();syncNow();refreshFriends();
       }catch(e){$("#aMsg").textContent=/Invalid login/i.test(e.message)?"E-Mail oder Passwort falsch.":e.message}
     };
     $("#aLogin").onclick=()=>go(false);$("#aSign").onclick=()=>go(true);
@@ -1353,10 +1362,9 @@ function renderProfileBase(){
      <div class="row" style="margin-top:12px"><button class="btn sm" id="pSync">Jetzt synchronisieren</button><button class="btn sm ghost" id="pOut">Abmelden</button></div></div>
      <h2>Deine Statistik</h2>`+statsHtml()+`<p class="mut" style="font-size:12px;margin-top:10px">Neue Skitage und Routen werden automatisch in deinem Profil gesichert.</p>`;
   $("#pSync").onclick=()=>syncNow();
-  $("#pOut").onclick=()=>{setAuth(null);renderProfile();toast("Abgemeldet – Daten bleiben auf dem Gerät")};
+  $("#pOut").onclick=async()=>{await stopShare();try{localStorage.setItem("ski_share","0")}catch(e){}setAuth(null);myName=null;groups=[];friendLayer.clearLayers();renderProfile();toast("Abgemeldet – Daten bleiben auf dem Gerät")};
 }
-renderProfile();
-if(CLOUD&&auth)syncNow(true);
+
 
 
 /* ================= SCHWEIZER KOORDINATEN (LV95) ================= */
@@ -1606,13 +1614,179 @@ function renderAlertUI(){
 }
 renderAlertUI();
 
+/* ================= FREUNDE, LIVE-STANDORT & RANGLISTE ================= */
+const seasonOf=d=>{const y=d.getFullYear(),m=d.getMonth();return m>=9?`${y}/${String(y+1).slice(2)}`:`${y-1}/${String(y).slice(2)}`};
+const SEASON=seasonOf(new Date());
+let myName=null,groups=[],selGroup=null,names={};
+const friendLayer=L.layerGroup().addTo(map);
+function shareOn(){try{return localStorage.getItem("ski_share")==="1"}catch(e){return false}}
+async function tkOrNull(){if(!CLOUD||!auth)return null;try{return await token()}catch(e){return null}}
+async function loadNames(ids){
+  const miss=ids.filter(i=>!names[i]);if(!miss.length)return;
+  const tk=await tkOrNull();if(!tk)return;
+  const r=await sb(`/rest/v1/profiles?select=id,username&id=in.(${miss.join(",")})`,{token:tk});
+  (r||[]).forEach(p=>names[p.id]=p.username);
+}
+function seasonStats(){
+  const h=loadHist().filter(s=>seasonOf(new Date(s.start))===SEASON);
+  const days=new Set(h.map(s=>new Date(s.start).toDateString())).size;
+  return{days,vert:Math.round(h.reduce((a,s)=>a+s.vert,0)),km:+(h.reduce((a,s)=>a+s.dist,0)/1000).toFixed(1),
+    top:Math.round(h.reduce((m,s)=>Math.max(m,s.max),0)),air:+(h.reduce((m,s)=>Math.max(m,...(s.jumps||[]).map(j=>j.d/1000),0),0)).toFixed(2)};
+}
+async function pushStats(){
+  const tk=await tkOrNull();if(!tk)return;
+  try{await sb("/rest/v1/season_stats",{method:"POST",token:tk,prefer:"resolution=merge-duplicates,return=minimal",
+    body:{user_id:auth.uid,season:SEASON,...seasonStats(),updated_at:new Date().toISOString()}})}catch(e){}
+}
+async function loadMyName(){
+  const tk=await tkOrNull();if(!tk)return;
+  try{const r=await sb(`/rest/v1/profiles?select=username&id=eq.${auth.uid}`,{token:tk});myName=r&&r[0]?r[0].username:"";names[auth.uid]=myName||"Ich"}catch(e){}
+}
+async function loadGroups(){
+  const tk=await tkOrNull();if(!tk)return;
+  try{groups=await sb("/rest/v1/groups?select=id,name,code,owner&order=created_at",{token:tk})||[]}catch(e){groups=[]}
+}
+async function renderFriends(){
+  const el=$("#friendsBox");if(!el||!CLOUD||!auth)return;
+  if(myName===null){el.innerHTML='<p class="mut">Lädt Freunde …</p>';await loadMyName();await loadGroups()}
+  const box=$("#friendsBox");if(!box)return;
+  let h="";
+  if(!myName){
+    h+=`<div class="card"><b>Wähle einen Benutzernamen</b><p class="mut" style="margin:6px 0 0">So erkennen dich deine Freunde auf der Karte und in der Rangliste.</p>
+      <label class="fl">Benutzername (3–20 Zeichen)<input id="unIn" maxlength="20" autocomplete="off" autocapitalize="none"></label>
+      <button class="btn wide" id="unSave" style="margin-top:10px">Speichern</button><div id="unMsg" class="mut" style="margin-top:6px"></div></div>`;
+  }else{
+    h+=`<div class="card row" style="justify-content:space-between"><div><span class="mut">Benutzername</span><div><b>@${esc(myName)}</b></div></div><button class="btn sm ghost" id="unEdit">Ändern</button></div>
+      <div class="card"><label class="row" style="justify-content:space-between"><div><b>📍 Live-Standort teilen</b><div class="mut" style="font-size:12px">Nur für Mitglieder deiner Gruppen sichtbar</div></div>
+      <input type="checkbox" id="shareTg" ${shareOn()?"checked":""} style="width:24px;height:24px"></label></div>`;
+  }
+  h+=`<h2>Gruppen</h2>`;
+  if(groups.length){
+    h+=groups.map(g=>`<div class="card"><div class="row tap" data-grp="${esc(g.id)}" style="justify-content:space-between"><div><b>👥 ${esc(g.name)}</b><div class="mut">Code: <b class="code">${esc(g.code)}</b></div></div><span class="mut">${selGroup===g.id?"▲":"▼"}</span></div>
+      ${selGroup===g.id?`<div id="grpDetail" style="margin-top:10px"><span class="mut">Lädt …</span></div>`:""}</div>`).join("");
+  }else h+='<p class="mut">Noch keine Gruppe. Erstelle eine und schick den Code deinen Kollegen – oder tritt mit ihrem Code bei.</p>';
+  h+=`<div class="card"><div class="row" style="gap:8px"><input id="grpName" class="inp" maxlength="40" placeholder="Name neue Gruppe, z.B. Disentis Crew"><button class="btn sm" id="grpNew">Erstellen</button></div>
+    <div class="row" style="gap:8px;margin-top:8px"><input id="grpCode" class="inp" maxlength="6" placeholder="Code von Freunden" autocapitalize="characters" style="text-transform:uppercase"><button class="btn sm ghost" id="grpJoin">Beitreten</button></div>
+    <div id="grpMsg" class="mut" style="margin-top:6px"></div></div>`;
+  box.innerHTML=h;
+  const msg=t=>{const m=$("#grpMsg");if(m)m.textContent=t};
+  if($("#unSave"))$("#unSave").onclick=async()=>{
+    const u=$("#unIn").value.trim();if(!/^[A-Za-z0-9_.-]{3,20}$/.test(u)){$("#unMsg").textContent="3–20 Zeichen: Buchstaben, Zahlen, _ . -";return}
+    try{await sb("/rest/v1/profiles",{method:"POST",token:await token(),prefer:"resolution=merge-duplicates,return=minimal",body:{id:auth.uid,username:u,updated_at:new Date().toISOString()}});
+      myName=u;names[auth.uid]=u;renderFriends();pushStats();toast("Benutzername gespeichert")}
+    catch(e){$("#unMsg").textContent=/duplicate|unique|23505/i.test(e.message)?"Dieser Name ist schon vergeben.":e.message}
+  };
+  if($("#unEdit"))$("#unEdit").onclick=()=>{myName="";renderFriends()};
+  if($("#shareTg"))$("#shareTg").onchange=e=>{try{localStorage.setItem("ski_share",e.target.checked?"1":"0")}catch(x){}
+    if(e.target.checked){toast("Standort wird mit deinen Gruppen geteilt");shareTick(true)}else{stopShare();toast("Teilen beendet")}};
+  $("#grpNew").onclick=async()=>{
+    const n=$("#grpName").value.trim();if(!n)return msg("Bitte einen Gruppennamen eingeben.");
+    try{const r=await sb("/rest/v1/groups",{method:"POST",token:await token(),prefer:"return=representation",body:{name:n}});
+      await loadGroups();selGroup=r&&r[0]?r[0].id:null;renderFriends();toast("Gruppe erstellt – Code an Freunde schicken")}catch(e){msg("Fehler: "+e.message)}
+  };
+  $("#grpJoin").onclick=async()=>{
+    const c=$("#grpCode").value.trim().toUpperCase();if(c.length!==6)return msg("Der Code hat 6 Zeichen.");
+    try{const id=await sb("/rest/v1/rpc/join_group",{method:"POST",token:await token(),body:{join_code:c}});
+      await loadGroups();selGroup=id;renderFriends();refreshFriends();toast("Gruppe beigetreten 🎉")}catch(e){msg(/ungültig/i.test(e.message)?"Code ungültig.":"Fehler: "+e.message)}
+  };
+  box.querySelectorAll("[data-grp]").forEach(d=>d.onclick=()=>{selGroup=selGroup===d.dataset.grp?null:d.dataset.grp;renderFriends()});
+  if(selGroup&&$("#grpDetail"))renderGroupDetail(groups.find(g=>g.id===selGroup));
+}
+const METRICS=[["vert","Höhenmeter",v=>Math.round(v).toLocaleString("de-CH")+" Hm"],["days","Skitage",v=>v+" Tage"],["km","Distanz",v=>v+" km"],["top","Topspeed",v=>v+" km/h"],["air","Airtime",v=>v?v.toFixed(2)+" s":"–"]];
+let rankMetric="vert";
+async function renderGroupDetail(g){
+  const el=$("#grpDetail");if(!g||!el)return;
+  try{
+    const tk=await token();
+    const mem=await sb(`/rest/v1/group_members?select=user_id&group_id=eq.${g.id}`,{token:tk})||[];
+    const ids=mem.map(m=>m.user_id);await loadNames(ids);
+    const st=ids.length?await sb(`/rest/v1/season_stats?select=*&season=eq.${encodeURIComponent(SEASON)}&user_id=in.(${ids.join(",")})`,{token:tk})||[]:[];
+    const byId={};st.forEach(s=>byId[s.user_id]=s);
+    const M=METRICS.find(m=>m[0]===rankMetric);
+    const rows=ids.map(id=>({id,n:names[id]||"(ohne Namen)",v:+(byId[id]?.[rankMetric]||0)})).sort((a,b)=>b.v-a.v);
+    const e=$("#grpDetail");if(!e)return;
+    e.innerHTML=`<div class="mut" style="margin-bottom:6px">🏆 Rangliste Saison ${esc(SEASON)}</div>
+      <div class="chips">${METRICS.map(m=>`<button class="chip${m[0]===rankMetric?" on":""}" data-met="${m[0]}">${m[1]}</button>`).join("")}</div>
+      ${rows.map((r,i)=>`<div class="mrow${i===0?" first":""}"><span>${["🥇","🥈","🥉"][i]||(i+1)+"."} <b>${esc(r.n)}</b>${r.id===auth.uid?' <span class="mut">(du)</span>':""}</span><b>${M[2](r.v)}</b></div>`).join("")}
+      <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn sm ghost" id="grpShare">Code teilen</button>
+      <button class="btn sm ghost" id="grpLeave">${g.owner===auth.uid?"Gruppe löschen":"Austreten"}</button></div>`;
+    e.querySelectorAll("[data-met]").forEach(b=>b.onclick=()=>{rankMetric=b.dataset.met;renderGroupDetail(g)});
+    $("#grpShare").onclick=async()=>{const t=`Komm in meine PizLine-Gruppe „${g.name}“ – Code: ${g.code}`;
+      try{if(navigator.share){await navigator.share({text:t});return}}catch(x){}
+      try{await navigator.clipboard.writeText(t);toast("Einladung kopiert")}catch(x){toast("Code: "+g.code)}};
+    $("#grpLeave").onclick=async ev=>{
+      if(!ev.target.dataset.sure){ev.target.dataset.sure="1";ev.target.textContent="Wirklich?";ev.target.classList.add("red");return}
+      try{const tk=await token();
+        if(g.owner===auth.uid)await sb(`/rest/v1/groups?id=eq.${g.id}`,{method:"DELETE",token:tk});
+        else await sb(`/rest/v1/group_members?group_id=eq.${g.id}&user_id=eq.${auth.uid}`,{method:"DELETE",token:tk});
+        selGroup=null;await loadGroups();renderFriends();refreshFriends()}catch(x){toast("Fehler: "+x.message)}};
+  }catch(x){const e=$("#grpDetail");if(e)e.textContent="Konnte Gruppe nicht laden."}
+}
+// Eigenen Standort hochladen
+let lastShare=0,lastShared=null;
+async function shareTick(force){
+  if(!shareOn())return;const tk=await tkOrNull();if(!tk)return;
+  const send=async(lat,lon,spd,alt)=>{
+    const moved=!lastShared||hav(lastShared[0],lastShared[1],lat,lon)>25;
+    if(!force&&!moved&&Date.now()-lastShare<120000)return;
+    try{await sb("/rest/v1/locations",{method:"POST",token:tk,prefer:"resolution=merge-duplicates,return=minimal",
+      body:{user_id:auth.uid,lat,lon,speed:spd,alt,updated_at:new Date().toISOString()}});lastShare=Date.now();lastShared=[lat,lon]}catch(e){}
+  };
+  const lp=T&&T.pts&&T.pts[T.pts.length-1];
+  if(tracking&&lp&&Date.now()-lp.t<60000)return send(lp.lat,lp.lon,lp.v!=null?+(lp.v*3.6).toFixed(1):null,lp.alt);
+  if(document.hidden||!navigator.geolocation)return;
+  navigator.geolocation.getCurrentPosition(p=>{lastFix=[p.coords.latitude,p.coords.longitude];
+    send(p.coords.latitude,p.coords.longitude,p.coords.speed!=null?+(p.coords.speed*3.6).toFixed(1):null,p.coords.altitude)},()=>{},{enableHighAccuracy:true,timeout:20000,maximumAge:20000});
+}
+async function stopShare(){const tk=await tkOrNull();if(tk)try{await sb(`/rest/v1/locations?user_id=eq.${auth.uid}`,{method:"DELETE",token:tk})}catch(e){}lastShared=null}
+// Freunde auf der Karte
+const FCOL=["#ff7a1a","#3ddc97","#ff2fd2","#ffd400","#00c8ff","#b04dff"];
+async function refreshFriends(){
+  friendLayer.clearLayers();
+  if(!$("#lyFriends").checked)return;
+  const tk=await tkOrNull();if(!tk)return;
+  try{
+    const locs=(await sb("/rest/v1/locations?select=*",{token:tk})||[]).filter(l=>l.user_id!==auth.uid&&Date.now()-new Date(l.updated_at).getTime()<12*3600e3);
+    await loadNames(locs.map(l=>l.user_id));
+    friendLayer.clearLayers();
+    locs.forEach(l=>{
+      const n=names[l.user_id]||"Freund",ci=[...l.user_id].reduce((a,c)=>a+c.charCodeAt(0),0)%FCOL.length;
+      const ageMin=Math.round((Date.now()-new Date(l.updated_at).getTime())/60000);
+      const old=ageMin>15;
+      L.marker([l.lat,l.lon],{icon:L.divIcon({className:"fr-mk",html:`<div class="fr-dot" style="background:${FCOL[ci]};opacity:${old?.55:1}">${esc(n[0].toUpperCase())}</div><div class="fr-nm">${esc(n)}</div>`,iconSize:[34,34],iconAnchor:[17,17]}),zIndexOffset:500})
+        .addTo(friendLayer).on("click",e=>{L.DomEvent.stopPropagation(e);openFriend(l,n,ageMin)});
+    });
+  }catch(e){}
+}
+function openFriend(l,n,ageMin){
+  const d=lastFix?hav(lastFix[0],lastFix[1],l.lat,l.lon):null;
+  const near=AREAS.map(a=>({a,d:hav(l.lat,l.lon,a[2],a[3])})).sort((x,y)=>x.d-y.d)[0];
+  openSheet(`<h2 style="margin-top:4px">👤 ${esc(n)}</h2>
+    <div class="mut">${ageMin<1?"gerade eben":ageMin<60?"vor "+ageMin+" min":"vor "+Math.round(ageMin/60)+" h"} aktualisiert${near&&near.d<15000?" · "+esc(near.a[0]):""}</div>
+    <div class="grid" style="margin-top:10px">${d!=null?`<div class="stat"><b>${d<1000?Math.round(d)+" m":(d/1000).toFixed(1)+" km"}</b><span>von dir entfernt</span></div>`:""}
+    ${l.speed!=null?`<div class="stat"><b>${Math.round(l.speed)}</b><span>km/h</span></div>`:""}${l.alt!=null?`<div class="stat"><b>${Math.round(l.alt)}</b><span>m ü. M.</span></div>`:""}</div>
+    <div class="card" style="margin-top:10px"><b>So kommst du zu ${esc(n)}</b><div id="routeBox" class="mut" style="margin-top:6px">Berechne Route …</div></div>`);
+  routeTo([l.lat,l.lon],null);
+}
+$("#lyFriends").onchange=refreshFriends;
+setInterval(()=>{if(document.hidden)return;shareTick(false);refreshFriends()},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){shareTick(false);refreshFriends()}});
+setTimeout(()=>{shareTick(true);refreshFriends()},3000);
+
 function renderProfile(){
   renderProfileBase();
   const el=$("#profOut");if(!el)return;
+  if(CLOUD&&auth){
+    const st=el.querySelector("h2");
+    const fb=document.createElement("div");fb.id="friendsBox";
+    if(st)el.insertBefore(fb,st);else el.appendChild(fb);
+    renderFriends();
+  }
   el.insertAdjacentHTML("beforeend",offlineHtml());
   el.querySelectorAll("[data-offdel]").forEach(b=>b.onclick=()=>deleteOffline(b.dataset.offdel));
 }
 renderProfile();
+if(CLOUD&&auth)syncNow(true);
 
 /* ================= NAVIGATION ================= */
 function show(v){
